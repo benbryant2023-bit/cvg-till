@@ -1665,10 +1665,11 @@
       <div id="settings-users-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px;"></div>
     </div>
 
-    <!-- 4. Save All Settings & Quick Hardware Tests -->
-    <div class="modal-actions" style="grid-template-columns: repeat(3, 1fr); margin-bottom:10px;">
+   <!-- 4. Save All Settings, Quick Hardware Tests & Remote Update -->
+    <div class="modal-actions" style="grid-template-columns: repeat(2, 1fr); margin-bottom:10px;">
       <button style="background:var(--green); border:1px solid var(--green-bright);" onclick="saveAllSettings()">Save All Settings</button>
-      <button style="background:#1565c0;" onclick="testPrinterAndDrawer()">Test Receipt &amp; Drawer</button>
+      <button style="background:#1565c0; border:1px solid #64b5f6;" onclick="updateTillSoftware()">Update Till Software</button>
+      <button style="background:#00695c;" onclick="testPrinterAndDrawer()">Test Receipt &amp; Drawer</button>
       <button style="background:#4e342e;" onclick="downloadUpdatedEPOS()">Backup epos.html</button>
     </div>
     <div class="modal-actions" style="grid-template-columns: 1fr;">
@@ -4266,6 +4267,28 @@ let __cvgHasDiskData = false;
     } else {
       autoFullScreenEnabled = false;
       document.exitFullscreen();
+    }
+  }
+
+  async function updateTillSoftware() {
+    if (!currentUser || currentUser.role !== 'admin') {
+      alert("Admin PIN required to update till software.");
+      return;
+    }
+    if (!confirm("Download the latest till update from GitHub now? Your sales, menu prices, and PINs will stay safe.")) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/update', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        alert("Update installed! The till will now reload.");
+        window.location.reload(true);
+      } else {
+        alert("Update failed: " + (data.error || "Check internet connection on the till PC."));
+      }
+    } catch (err) {
+      alert("Could not reach local till server to run update.");
     }
   }
 
