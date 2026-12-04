@@ -1,0 +1,4275 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chicken Village &amp; Grill — Dual Screen EPOS</title>
+<style>
+  :root {
+    --bg: #140808;
+    --panel: #220d0d;
+    --card: #2d1212;
+    --red: #c62828;
+    --red-bright: #e53935;
+    --green: #2e7d32;
+    --green-bright: #4caf50;
+    --text: #ffffff;
+    --muted: #d0b8b8;
+    --border: #4a1c1c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
+  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Full-Screen PIN Lock Overlay */
+  #login-screen {
+    position: fixed; inset: 0; background: radial-gradient(circle at center, #3b0d0d 0%, #120606 100%);
+    z-index: 300; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px;
+  }
+  .login-box {
+    background: var(--panel); border: 2px solid var(--red-bright); border-radius: 16px;
+    padding: 28px 32px; width: 380px; max-width: 95vw; text-align: center;
+    box-shadow: 0 10px 35px rgba(0,0,0,0.75);
+  }
+  .login-box h1 { font-size: 1.45rem; letter-spacing: 1px; color: #fff; margin-bottom: 4px; }
+  .login-box p { font-size: 0.95rem; color: var(--green-bright); font-weight: 600; margin-bottom: 18px; }
+  .pin-dots { display: flex; justify-content: center; gap: 14px; margin-bottom: 12px; }
+  .pin-dot {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--green-bright);
+    background: transparent; transition: background 0.12s;
+  }
+  .pin-dot.filled { background: var(--green-bright); box-shadow: 0 0 8px var(--green-bright); }
+  #login-error { color: #ff8a80; font-size: 0.9rem; font-weight: bold; min-height: 22px; margin-bottom: 10px; }
+  .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pin-btn {
+    background: var(--card); border: 1px solid var(--border); color: #fff;
+    padding: 18px; font-size: 1.55rem; font-weight: bold; border-radius: 10px; cursor: pointer;
+  }
+  .pin-btn:hover { border-color: var(--green-bright); }
+  .pin-btn:active { background: #441c1c; transform: scale(0.96); }
+  .pin-btn.pin-clear { background: var(--red); font-size: 1rem; }
+  .pin-btn.pin-enter { background: var(--green); border-color: var(--green-bright); font-size: 1rem; }
+
+  /* Top Bar */
+  header {
+    background: linear-gradient(90deg, #8e0000 0%, #b71c1c 60%, #1b5e20 100%);
+    padding: 10px 18px; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 3px solid var(--green-bright);
+  }
+  header h1 { font-size: 1.2rem; letter-spacing: 1px; color: #ffffff; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); }
+  .header-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+  .header-btns button {
+    background: rgba(0, 0, 0, 0.45); color: #fff; border: 1px solid rgba(255,255,255,0.25); padding: 9px 11px; border-radius: 6px;
+    font-size: 0.85rem; cursor: pointer; font-weight: 600;
+  }
+  .header-btns button:hover { background: rgba(0, 0, 0, 0.7); border-color: var(--green-bright); }
+  .btn-cfd { background: #8e0000 !important; border-color: #ff8a80 !important; }
+  .btn-status-open { background: var(--green) !important; border-color: #a5d6a7 !important; }
+  .btn-status-closed { background: #b71c1c !important; border-color: #ff8a80 !important; box-shadow: 0 0 10px rgba(229, 57, 53, 0.6); }
+  .btn-lock { background: #4e342e !important; border-color: #ffb74d !important; color: #fff !important; }
+  .btn-exit { background: #7f0000 !important; border-color: #ff5252 !important; color: #ffffff !important; }
+
+  /* Main Split Screen (Cashier View) */
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* Left: Categories & Menu Grid */
+  .menu-section { flex: 2.2; display: flex; flex-direction: column; padding: 12px; border-right: 2px solid var(--border); overflow: hidden; }
+  .categories { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .cat-btn {
+    padding: 12px 15px; font-size: 0.93rem; font-weight: bold; border: 2px solid var(--border); border-radius: 8px;
+    background: var(--panel); color: var(--text); cursor: pointer; transition: all 0.1s;
+  }
+  .cat-btn:hover { border-color: var(--red-bright); }
+  .cat-btn.active { background: var(--red); border-color: var(--green-bright); box-shadow: 0 0 10px rgba(76, 175, 80, 0.35); }
+
+  .items-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
+    overflow-y: auto; padding-right: 4px; align-content: start;
+  }
+  .item-btn {
+    background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--red-bright);
+    border-radius: 10px; padding: 14px 12px; color: var(--text); cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between;
+    min-height: 105px; transition: transform 0.05s, border-color 0.1s; text-align: left;
+  }
+  .item-btn:hover { border-color: var(--green-bright); }
+  .item-btn:active { transform: scale(0.97); background: #3d1818; }
+  .item-btn.deal-popup-btn { border-left: 4px solid var(--green-bright); }
+  .item-name { font-size: 0.98rem; font-weight: 700; line-height: 1.25; }
+  .item-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; line-height: 1.2; }
+  .item-price { font-size: 1.15rem; font-weight: bold; color: var(--green-bright); text-align: right; margin-top: 8px; }
+
+  /* Right: Order Basket */
+  .basket-section { flex: 1; min-width: 340px; max-width: 450px; background: var(--panel); display: flex; flex-direction: column; padding: 14px; }
+  .basket-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+
+  /* Quick Basket Tools (Custom Item, Hold, Recall, Owner 10%) */
+  .basket-tools { display: grid; grid-template-columns: 1.05fr 0.85fr 1fr 1.1fr; gap: 6px; margin-top: 8px; }
+  .tool-btn {
+    padding: 9px 5px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--card); color: #fff; font-weight: bold; font-size: 0.81rem; cursor: pointer;
+  }
+  .tool-btn:hover { border-color: var(--green-bright); }
+  .tool-btn.custom { border-left: 3px solid var(--green-bright); }
+  .tool-btn.hold { border-left: 3px solid #ffb74d; }
+  .tool-btn.recall-active { background: #1b5e20; border-color: var(--green-bright); box-shadow: 0 0 8px rgba(76, 175, 80, 0.4); }
+  .tool-btn.owner-disc { border-left: 3px solid #ff5252; color: #ff8a80; }
+  .tool-btn.owner-disc-active { background: #8e0000; border-color: #ff8a80; color: #fff; box-shadow: 0 0 8px rgba(229, 57, 53, 0.5); }
+
+  .basket-items { flex: 1; overflow-y: auto; margin: 10px 0; }
+  .basket-row {
+    display: flex; justify-content: space-between; align-items: center; background: var(--card);
+    border: 1px solid var(--border); padding: 9px 11px; border-radius: 8px; margin-bottom: 7px;
+  }
+  .basket-info { flex: 1; padding-right: 8px; }
+  .basket-info div:first-child { font-weight: 600; font-size: 0.95rem; }
+  .basket-info div:last-child { color: var(--muted); font-size: 0.82rem; }
+  .qty-controls { display: flex; align-items: center; gap: 7px; }
+  .qty-btn {
+    width: 32px; height: 32px; border: none; border-radius: 6px; background: var(--red); color: #fff;
+    font-size: 1.15rem; font-weight: bold; cursor: pointer;
+  }
+  .qty-btn.plus { background: var(--green); }
+
+  /* 7-Second Change Due Banner on Operator Till */
+  #till-change-banner {
+    display: none; background: #133b16; border: 2px solid var(--green-bright); border-radius: 10px;
+    padding: 16px; text-align: center; margin-bottom: 10px; box-shadow: 0 0 15px rgba(76, 175, 80, 0.35);
+  }
+  #till-change-banner .lbl { font-size: 0.95rem; color: #c8e6c9; font-weight: bold; letter-spacing: 1px; }
+  #till-change-banner .amt { font-size: 2.3rem; font-weight: bold; color: #ffffff; margin: 4px 0; }
+  #till-change-banner .sub { font-size: 0.88rem; color: var(--green-bright); }
+
+  /* Totals & Checkout */
+  .totals { border-top: 2px solid var(--border); padding-top: 10px; }
+  .total-row { display: flex; justify-content: space-between; font-size: 1.65rem; font-weight: bold; margin-bottom: 12px; color: var(--green-bright); }
+  .pay-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .pay-btn {
+    padding: 16px 10px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 8px;
+    color: #fff; cursor: pointer;
+  }
+  .btn-cash { background: var(--green); border: 2px solid var(--green-bright); }
+  .btn-card { background: #1b5e20; border: 2px solid #66bb6a; }
+  .btn-clear { background: var(--red); grid-column: span 2; padding: 11px; font-size: 0.95rem; }
+
+  /* Deal Picker Modal (3 Meals for £12 / 3 Burgers for £10) */
+  .deal-progress-bar {
+    background: var(--bg); border: 1px solid var(--green-bright); border-radius: 10px;
+    padding: 12px 15px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .deal-progress-bar strong { font-size: 1.2rem; color: var(--green-bright); }
+  .deal-options-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px;
+  }
+  .deal-opt-btn {
+    background: var(--card); border: 2px solid var(--border); border-radius: 10px;
+    padding: 14px 12px; color: #fff; text-align: left; cursor: pointer; display: flex;
+    justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .deal-opt-btn:hover { border-color: var(--green-bright); }
+  .deal-opt-btn:active { transform: scale(0.97); }
+  .deal-opt-btn.selected { border-color: var(--green-bright); background: #163619; }
+  .deal-count-badge {
+    background: var(--green); color: #fff; font-weight: bold; padding: 4px 10px;
+    border-radius: 20px; font-size: 0.95rem; min-width: 34px; text-align: center;
+  }
+  .deal-selected-pills {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; min-height: 46px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .deal-pill {
+    background: var(--green); color: #fff; padding: 5px 10px; border-radius: 6px;
+    font-size: 0.88rem; font-weight: bold; cursor: pointer;
+  }
+
+  /* Cash & Custom Price Keypad Modals */
+  .cash-summary {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 15px; margin-bottom: 12px;
+  }
+  .cash-line { display: flex; justify-content: space-between; font-size: 1.25rem; margin: 5px 0; }
+  .cash-line.big { font-size: 1.65rem; font-weight: bold; color: var(--green-bright); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+  .quick-notes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .note-btn {
+    background: var(--green); border: 2px solid var(--green-bright); color: #fff; padding: 14px 6px;
+    font-size: 1.15rem; font-weight: bold; border-radius: 8px; cursor: pointer;
+  }
+  .note-btn.exact { background: #1b5e20; }
+  .note-btn:active { transform: scale(0.96); }
+  .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .key-btn {
+    background: var(--card); border: 1px solid var(--border); color: #fff; padding: 15px;
+    font-size: 1.45rem; font-weight: bold; border-radius: 8px; cursor: pointer;
+  }
+  .key-btn:active { background: #441c1c; transform: scale(0.96); }
+  .key-btn.clear-key { background: var(--red); font-size: 1.1rem; }
+
+  /* Custom Item Name Input */
+  .custom-name-input {
+    width: 100%; padding: 11px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); color: #fff; font-size: 1rem; margin-bottom: 10px;
+  }
+
+  /* Held Orders & Past Order History Cards */
+  .held-order-card {
+    background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--green-bright);
+    border-radius: 8px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .held-order-card button {
+    padding: 10px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; flex-shrink: 0;
+  }
+  .history-list-scroll { max-height: 58vh; overflow-y: auto; padding-right: 4px; }
+  .pay-pill {
+    display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; margin-left: 6px;
+    background: var(--green); color: #fff;
+  }
+  .pay-pill.card { background: #1565c0; }
+
+  /* Customer-Facing Display (Screen 2) & Promo Slideshow */
+  #customer-view {
+    display: none; position: fixed; inset: 0; background: var(--bg); z-index: 200;
+    flex-direction: column; justify-content: space-between;
+  }
+  .cfd-header {
+    background: linear-gradient(90deg, #8e0000 0%, #b71c1c 50%, #1b5e20 100%);
+    padding: 20px 30px; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 4px solid var(--green-bright);
+  }
+  .cfd-header h1 { font-size: 2rem; letter-spacing: 1px; }
+  .cfd-header p { font-size: 1.1rem; color: #e8f5e9; }
+  .cfd-body { display: flex; flex: 1; overflow: hidden; padding: 25px; gap: 25px; }
+  .cfd-order-box {
+    flex: 1.35; background: var(--panel); border: 2px solid var(--border); border-radius: 16px;
+    padding: 22px; display: flex; flex-direction: column;
+  }
+  .cfd-order-title {
+    font-size: 1.5rem; font-weight: bold; padding-bottom: 12px; border-bottom: 2px solid var(--border);
+    display: flex; justify-content: space-between; color: var(--green-bright);
+  }
+  .cfd-items { flex: 1; overflow-y: auto; margin: 15px 0; }
+  .cfd-item-row {
+    display: flex; justify-content: space-between; font-size: 1.45rem; padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cfd-total-bar {
+    background: var(--card); border: 2px solid var(--green-bright); border-radius: 12px;
+    padding: 20px 25px; display: flex; justify-content: space-between; align-items: center;
+    font-size: 2.6rem; font-weight: bold; color: var(--green-bright);
+  }
+  .cfd-promo-box {
+    flex: 1.05; background: linear-gradient(180deg, #2d0d0d 0%, #132915 100%);
+    border: 2px solid var(--red-bright); border-radius: 16px; padding: 28px;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .cfd-slide-content {
+    flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    animation: slideFadeIn 0.45s ease;
+  }
+  @keyframes slideFadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .cfd-badge {
+    background: var(--red); border: 2px solid var(--green-bright); padding: 8px 22px;
+    border-radius: 30px; font-weight: bold; font-size: 1.1rem; margin-bottom: 16px; letter-spacing: 1px;
+  }
+  .cfd-promo-box h2 { font-size: 2.25rem; margin-bottom: 10px; line-height: 1.2; color: #fff; }
+  .cfd-price-tag {
+    font-size: 2.8rem; font-weight: bold; color: var(--green-bright); margin: 8px 0 14px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+  }
+  .cfd-slide-list {
+    background: rgba(0,0,0,0.45); border: 1px solid var(--green-bright); border-radius: 14px;
+    padding: 18px 22px; width: 100%; text-align: left; font-size: 1.22rem; line-height: 1.65;
+  }
+  .cfd-slide-list div { border-bottom: 1px dashed rgba(255,255,255,0.14); padding: 4px 0; }
+  .cfd-slide-list div:last-child { border-bottom: none; }
+  .cfd-dots { display: flex; gap: 10px; margin-top: 16px; }
+  .cfd-dot {
+    width: 13px; height: 13px; border-radius: 50%; background: rgba(255,255,255,0.25);
+    transition: all 0.25s;
+  }
+  .cfd-dot.active { background: var(--green-bright); transform: scale(1.25); box-shadow: 0 0 8px var(--green-bright); }
+
+  /* Full-Screen Closed / Opening Soon Overlay on Customer Display */
+  #cfd-closed-screen {
+    display: none; flex: 1; background: radial-gradient(circle at center, #3b0d0d 0%, #120606 100%);
+    flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px;
+  }
+  .closed-pill {
+    background: var(--red); border: 3px solid var(--green-bright); color: #fff;
+    padding: 12px 34px; border-radius: 50px; font-size: 1.4rem; font-weight: bold;
+    letter-spacing: 2px; margin-bottom: 20px;
+  }
+  #cfd-closed-screen h2 { font-size: 3.3rem; color: #ffffff; margin-bottom: 10px; letter-spacing: 1px; }
+  #cfd-closed-screen .sub-msg { font-size: 1.55rem; color: var(--green-bright); font-weight: 600; margin-bottom: 24px; }
+  .closed-slide-card {
+    max-width: 720px; width: 100%; background: rgba(0,0,0,0.55); border: 2px solid var(--green-bright);
+    border-radius: 16px; padding: 26px 32px; animation: slideFadeIn 0.45s ease;
+  }
+
+  .cfd-exit-btn {
+    position: fixed; bottom: 10px; right: 10px; opacity: 0.25; background: #000; color: #fff;
+    border: 1px solid #555; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; z-index: 250;
+  }
+  .cfd-exit-btn:hover { opacity: 1; }
+
+  /* Modals */
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    justify-content: center; align-items: center; z-index: 100;
+  }
+  .modal-content {
+    background: var(--panel); padding: 22px; border-radius: 12px; width: 640px; max-width: 96vw;
+    max-height: 92vh; overflow-y: auto; border: 2px solid var(--red-bright);
+  }
+  .modal-content h2 { margin-bottom: 14px; color: var(--green-bright); }
+  .stat-line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 1.02rem; }
+  .modal-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .modal-actions button { padding: 12px 8px; border: none; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; color: #fff; }
+
+  /* Daily Report 2-Column Breakdown Preview (Individual Stock Sold & Hourly Sales) */
+  .rep-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  @media (max-width: 600px) { .rep-split { grid-template-columns: 1fr; } }
+  .rep-breakdown-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; max-height: 220px; overflow-y: auto;
+  }
+  .rep-breakdown-box.stock-highlight { border-color: var(--green-bright); }
+  .rep-breakdown-title { font-size: 0.88rem; font-weight: bold; color: var(--green-bright); margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .rep-breakdown-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 4px 0; border-bottom: 1px dashed #331414; gap: 6px; }
+
+  /* Menu & PIN Editor Form */
+  .pin-settings-bar {
+    display: flex; gap: 8px; align-items: center; background: var(--bg); padding: 10px 12px;
+    border-radius: 8px; border: 1px solid var(--green-bright); margin-bottom: 12px;
+  }
+  .pin-settings-bar label { font-size: 0.9rem; font-weight: bold; color: var(--green-bright); white-space: nowrap; }
+  .pin-settings-bar input {
+    width: 110px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--card); color: #fff; font-size: 1rem; font-weight: bold; text-align: center;
+  }
+  .pin-settings-bar button {
+    padding: 8px 14px; border: none; border-radius: 6px; background: var(--green);
+    color: #fff; font-weight: bold; cursor: pointer;
+  }
+
+  .editor-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .editor-form input, .editor-form select {
+    padding: 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: #fff; font-size: 0.95rem;
+  }
+  .editor-form-btns { display: flex; gap: 8px; }
+  .editor-form-btns button { flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; }
+  .editor-list { max-height: 220px; overflow-y: auto; border-top: 1px solid var(--border); padding-top: 8px; }
+  .editor-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; gap: 8px; }
+  .editor-item.editing-highlight { background: rgba(76, 175, 80, 0.15); padding: 7px 6px; border-radius: 6px; }
+  .editor-item-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .edit-btn { background: var(--green); color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+  .del-btn { background: var(--red); color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+
+  /* 80mm Thermal Receipt, Silent Drawer Pulse, X/Z-Report & Hourly Report Print Formatting */
+  #receipt-print, #zreport-print, #hourly-print { display: none; }
+  @media print {
+    @page { size: 80mm auto; margin: 0; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      height: auto !important;
+      overflow: visible !important;
+      background: #fff !important;
+    }
+    /* Hide main till UI completely without reserving empty screen height */
+    body > *:not(#receipt-print):not(#zreport-print):not(#hourly-print) {
+      display: none !important;
+    }
+    body.printing-zreport #zreport-print {
+      display: block !important; position: static !important; width: 68mm; box-sizing: border-box;
+      color: #000; background: #fff; font-family: 'Courier New', monospace; font-size: 11px;
+      padding: 2mm 2mm 22mm 2mm;
+    }
+    body.printing-hourly #hourly-print {
+      display: block !important; position: static !important; width: 68mm; box-sizing: border-box;
+      color: #000; background: #fff; font-family: 'Courier New', monospace; font-size: 11px;
+      padding: 2mm 2mm 22mm 2mm;
+    }
+    body:not(.printing-zreport):not(.printing-hourly) #receipt-print {
+      display: block !important; position: static !important; width: 68mm; box-sizing: border-box;
+      color: #000; background: #fff; font-family: 'Courier New', monospace; font-size: 11px;
+      padding: 2mm 2mm 22mm 2mm;
+    }
+    /* Force Epson TM-m30II paper feed past the auto-cutter blade */
+    #receipt-print::after, #zreport-print::after, #hourly-print::after {
+      content: ".";
+      display: block;
+      height: 16mm;
+      color: #fff;
+      visibility: visible;
+    }
+    #receipt-print.drawer-pulse { width: 1mm !important; height: 1mm !important; padding: 0 !important; overflow: hidden !important; }
+    #receipt-print.drawer-pulse *, #receipt-print.drawer-pulse::after { display: none !important; }
+    .r-center { text-align: center; }
+    .r-bold { font-weight: bold; }
+    .r-line { border-top: 1px dashed #000; margin: 5px 0; }
+    .r-row { display: flex; justify-content: space-between; margin: 3px 0; gap: 4px; }
+  }
+</style>
+</head>
+<body class="">
+
+<!-- Touchscreen PIN Login Screen (1 Admin + 3 Staff) -->
+<div id="login-screen" style="display: flex;">
+  <div class="login-box">
+    <h1>CHICKEN VILLAGE &amp; GRILL</h1>
+    <p>Enter Your 4-Digit Staff or Admin PIN</p>
+    <div class="pin-dots">
+      <div class="pin-dot" id="dot-0"></div>
+      <div class="pin-dot" id="dot-1"></div>
+      <div class="pin-dot" id="dot-2"></div>
+      <div class="pin-dot" id="dot-3"></div>
+    </div>
+    <div id="login-error"></div>
+    <div class="pin-pad">
+      <button class="pin-btn" onclick="pressPinDigit('1')">1</button>
+      <button class="pin-btn" onclick="pressPinDigit('2')">2</button>
+      <button class="pin-btn" onclick="pressPinDigit('3')">3</button>
+      <button class="pin-btn" onclick="pressPinDigit('4')">4</button>
+      <button class="pin-btn" onclick="pressPinDigit('5')">5</button>
+      <button class="pin-btn" onclick="pressPinDigit('6')">6</button>
+      <button class="pin-btn" onclick="pressPinDigit('7')">7</button>
+      <button class="pin-btn" onclick="pressPinDigit('8')">8</button>
+      <button class="pin-btn" onclick="pressPinDigit('9')">9</button>
+      <button class="pin-btn pin-clear" onclick="clearPinInput()">CLEAR</button>
+      <button class="pin-btn" onclick="pressPinDigit('0')">0</button>
+      <button class="pin-btn pin-enter" onclick="verifyPin()">ENTER</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>CHICKEN VILLAGE &amp; GRILL <span id="active-user-badge" style="font-size:0.85rem; background:rgba(0,0,0,0.45); padding:4px 10px; border-radius:20px; border:1px solid var(--green-bright); margin-left:8px; vertical-align:middle;">Not Logged In</span></h1>
+  <div class="header-btns">
+    <button id="till-status-btn" class="btn-status-closed" onclick="toggleTillOpenStatus()">Till: CLOSED</button>
+    <button class="btn-cfd" onclick="openSecondScreenWindow()">Customer Screen</button>
+    <button onclick="reprintLastReceipt()">Print Receipt</button>
+    <button id="btn-admin-menu" onclick="openEditor()">Edit Menu</button>
+    <button id="btn-admin-settings" onclick="openSettings()">Settings</button>
+    <button id="btn-admin-report" onclick="openReport()">Daily Report</button>
+    <button onclick="toggleFullScreen()">Full Screen</button>
+    <button class="btn-lock" onclick="lockTillScreen()">Switch / Lock</button>
+    <button id="btn-admin-exit" class="btn-exit" onclick="exitTillApp()">Exit Till</button>
+  </div>
+</header>
+
+<div class="main">
+  <!-- Left Side: Categories & Items -->
+  <div class="menu-section">
+    <div class="categories" id="category-tabs"></div>
+    <div class="items-grid" id="items-grid"></div>
+  </div>
+  <!-- Right Side: Order Basket -->
+  <div class="basket-section">
+    <div class="basket-header">
+      <h2>Current Order</h2>
+      <span id="order-number" style="color: var(--green-bright); font-weight: bold;">Order #101</span>
+    </div>
+
+    <!-- Custom Price, Hold, Recall & Owner 10% Discount Controls -->
+    <div class="basket-tools">
+      <button class="tool-btn custom" onclick="openCustomItemModal()">+ Custom</button>
+      <button class="tool-btn hold" onclick="holdCurrentOrder()">Hold</button>
+      <button class="tool-btn" id="recall-btn" onclick="openHeldOrdersModal()">Recall (0)</button>
+      <button class="tool-btn owner-disc" id="owner-disc-btn" onclick="toggleOwnerDiscount()">Owner 10%</button>
+    </div>
+
+    <!-- 7-Second Change Due Banner -->
+    <div id="till-change-banner" style="display: none;">
+      <div class="lbl">LAST ORDER COMPLETED — CHANGE DUE</div>
+      <div class="amt" id="till-change-amt">£0.00</div>
+      <div class="sub" id="till-change-sub">Cash Tendered: £0.00 • Total: £0.00</div>
+    </div>
+
+    <div class="basket-items" id="basket-items"></div>
+    <div class="totals">
+      <div id="basket-discount-row" style="display:none; justify-content:space-between; font-size:1rem; font-weight:bold; color:#ff8a80; margin-bottom:6px;">
+        <span>Owner Discount (10% OFF)</span>
+        <span id="basket-discount-amt">-£0.00</span>
+      </div>
+      <div class="total-row">
+        <span>TOTAL</span>
+        <span id="basket-total">£0.00</span>
+      </div>
+      <div class="pay-buttons">
+        <button class="pay-btn btn-cash" onclick="openCashKeypad()">CASH PAID</button>
+        <button class="pay-btn btn-card" onclick="checkout('CARD')">CARD PAID</button>
+        <button class="pay-btn btn-clear" onclick="clearBasket()">Clear Basket</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Deal Picker Pop-Up Modal (Any 3 Meals for £12 / Any 3 Burgers for £10) -->
+<div class="modal" id="deal-picker-modal" style="display: none;">
+  <div class="modal-content" style="width: 580px;">
+    <h2 id="deal-modal-title">Any 3 Meals for £12 (£12.00)</h2>
+    <div class="deal-progress-bar">
+      <span id="deal-modal-sub" style="color: var(--muted); font-size: 0.92rem;">Choose any 3 from Meal 1 – Meal 5 (Served with Reg Chips)</span>
+      <strong id="deal-selected-count">Selected: 0 / 3</strong>
+    </div>
+
+    <div class="deal-options-grid" id="deal-options-grid"></div>
+
+    <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 6px;">Your Selections (tap a tag to remove):</div>
+    <div class="deal-selected-pills" id="deal-selected-pills"><span style="color:var(--muted); font-size:0.86rem;">No items selected yet — tap 3 choices above.</span></div>
+
+    <div class="modal-actions" style="grid-template-columns: 1.4fr 0.6fr 0.6fr;">
+      <button id="deal-confirm-btn" style="background: var(--green); border: 2px solid var(--green-bright);" onclick="confirmDealSelection()">+ ADD DEAL TO ORDER</button>
+      <button style="background: #4e342e; border: 1px solid #ffb74d;" onclick="clearDealSelection()">Clear</button>
+      <button style="background: var(--red);" onclick="closeModal('deal-picker-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Price / Open Item Modal -->
+<div class="modal" id="custom-item-modal" style="display: none;">
+  <div class="modal-content" style="width: 460px;">
+    <h2>Custom Price / Open Item</h2>
+    <input type="text" id="custom-item-name" class="custom-name-input" placeholder="Item Name (optional — defaults to Custom Item)">
+    <div class="cash-summary">
+      <div class="cash-line big" style="border-top:none; padding-top:0; margin-top:0;">
+        <span>Item Price:</span>
+        <span id="custom-price-display">£0.00</span>
+      </div>
+    </div>
+
+    <div class="keypad-grid">
+      <button class="key-btn" onclick="pressCustomKey('1')">1</button>
+      <button class="key-btn" onclick="pressCustomKey('2')">2</button>
+      <button class="key-btn" onclick="pressCustomKey('3')">3</button>
+      <button class="key-btn" onclick="pressCustomKey('4')">4</button>
+      <button class="key-btn" onclick="pressCustomKey('5')">5</button>
+      <button class="key-btn" onclick="pressCustomKey('6')">6</button>
+      <button class="key-btn" onclick="pressCustomKey('7')">7</button>
+      <button class="key-btn" onclick="pressCustomKey('8')">8</button>
+      <button class="key-btn" onclick="pressCustomKey('9')">9</button>
+      <button class="key-btn" onclick="pressCustomKey('.')">.</button>
+      <button class="key-btn" onclick="pressCustomKey('0')">0</button>
+      <button class="key-btn clear-key" onclick="clearCustomPrice()">CLEAR</button>
+    </div>
+
+    <div class="modal-actions" style="grid-template-columns: 1.4fr 0.6fr;">
+      <button style="background: var(--green); border: 2px solid var(--green-bright);" onclick="addCustomItemToBasket()">+ ADD TO ORDER</button>
+      <button style="background: var(--red);" onclick="closeModal('custom-item-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Held / Parked Orders Modal -->
+<div class="modal" id="held-modal" style="display: none;">
+  <div class="modal-content" style="width: 480px;">
+    <h2>Held / Parked Orders</h2>
+    <div id="held-orders-list"></div>
+    <div class="modal-actions" style="grid-template-columns: 1fr;">
+      <button style="background: #444;" onclick="closeModal('held-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Today's Order History & Reprint Modal -->
+<div class="modal" id="history-modal" style="display: none;">
+  <div class="modal-content" style="width: 620px;">
+    <h2>Today's Order History — Reprint Any Receipt</h2>
+    <div class="history-list-scroll" id="history-orders-list"><p style="color:var(--muted); text-align:center; padding:25px 0;">No completed orders recorded yet today.</p></div>
+    <div class="modal-actions" style="grid-template-columns: 1fr 1fr;">
+      <button style="background: #2e7d32;" onclick="backToReportModal()">Back to Daily Report</button>
+      <button style="background: #444;" onclick="closeModal('history-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cash Tendered & Keypad Modal -->
+<div class="modal" id="cash-modal" style="display: none;">
+  <div class="modal-content" style="width: 460px;">
+    <h2>Cash Payment</h2>
+    <div class="cash-summary">
+      <div class="cash-line"><span>Order Total:</span><strong id="kp-total">£25.48</strong></div>
+      <div class="cash-line"><span>Cash Tendered:</span><strong id="kp-tendered" style="color:#fff;">£0.00</strong></div>
+      <div class="cash-line big"><span>CHANGE DUE:</span><span id="kp-change">£0.00</span></div>
+    </div>
+
+    <div class="quick-notes">
+      <button class="note-btn" onclick="setQuickCash(5)">£5</button>
+      <button class="note-btn" onclick="setQuickCash(10)">£10</button>
+      <button class="note-btn" onclick="setQuickCash(20)">£20</button>
+      <button class="note-btn exact" onclick="setExactCash()">Exact</button>
+    </div>
+
+    <div class="keypad-grid">
+      <button class="key-btn" onclick="pressKey('1')">1</button>
+      <button class="key-btn" onclick="pressKey('2')">2</button>
+      <button class="key-btn" onclick="pressKey('3')">3</button>
+      <button class="key-btn" onclick="pressKey('4')">4</button>
+      <button class="key-btn" onclick="pressKey('5')">5</button>
+      <button class="key-btn" onclick="pressKey('6')">6</button>
+      <button class="key-btn" onclick="pressKey('7')">7</button>
+      <button class="key-btn" onclick="pressKey('8')">8</button>
+      <button class="key-btn" onclick="pressKey('9')">9</button>
+      <button class="key-btn" onclick="pressKey('.')">.</button>
+      <button class="key-btn" onclick="pressKey('0')">0</button>
+      <button class="key-btn clear-key" onclick="clearCashInput()">CLEAR</button>
+    </div>
+
+    <div class="modal-actions" style="grid-template-columns: 1.4fr 0.6fr;">
+      <button style="background: var(--green); border: 2px solid var(--green-bright);" onclick="confirmCashPayment()">COMPLETE ORDER</button>
+      <button style="background: var(--red);" onclick="closeModal('cash-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Customer-Facing Display (Screen 2) with Rotating Promo Slideshow -->
+<div id="customer-view" style="display: none;">
+  <div class="cfd-header">
+    <div>
+      <h1>CHICKEN VILLAGE &amp; GRILL</h1>
+      <p>105 Plaistow Road, London E15 3ET • Tel: 07944114005</p>
+    </div>
+    <div style="font-size: 1.5rem; font-weight: bold;" id="cfd-order-num">CLOSED</div>
+  </div>
+
+  <!-- Closed / Opening Soon View -->
+  <div id="cfd-closed-screen" style="display: flex;">
+    <div class="closed-pill">TILL CURRENTLY CLOSED</div>
+    <h2>WE WILL BE OPEN SHORTLY</h2>
+    <div class="sub-msg">Freshly Prepared Chicken, Burgers &amp; Wraps • Good Food, Happier People</div>
+    <div id="cfd-closed-slide-container" style="width:100%; display:flex; justify-content:center;">
+        <div class="closed-slide-card">
+          <div class="cfd-badge" style="display:inline-block;">MEGA VALUE OFFER</div>
+          <h3 style="font-size:2rem; color:#fff; margin-top:4px;">ANY 3 MEALS FOR — <span style="color:var(--green-bright);">£12.00</span></h3>
+          <div class="cfd-slide-list" style="margin-top:14px;">
+            <div><strong>Meal 1:</strong> 1 Piece Chicken, 3 Nuggets &amp; Reg Chips</div><div><strong>Meal 2:</strong> 2 Piece Chicken &amp; Reg Chips</div><div><strong>Meal 3:</strong> 5 Nuggets &amp; Reg Chips</div><div><strong>Meal 4:</strong> Quarter Pounder &amp; Reg Chips</div><div><strong>Meal 5:</strong> 3 Crunchy Strips &amp; Reg Chips</div>
+          </div>
+        </div>
+      </div>
+    <div class="cfd-dots" id="cfd-closed-dots"><div class="cfd-dot active"></div><div class="cfd-dot "></div><div class="cfd-dot "></div><div class="cfd-dot "></div><div class="cfd-dot "></div></div>
+  </div>
+
+  <!-- Active Order View -->
+  <div class="cfd-body" id="cfd-open-body" style="display: none;">
+    <div class="cfd-order-box">
+      <div class="cfd-order-title">
+        <span>Your Order</span>
+        <span id="cfd-item-count">0 items</span>
+      </div>
+      <div class="cfd-items" id="cfd-items">
+        <div style="text-align:center; color: var(--muted); margin-top: 80px; font-size: 1.5rem;">
+          Welcome! Your items will appear here.
+        </div>
+      </div>
+      <div class="cfd-total-bar">
+        <span>TOTAL TO PAY</span>
+        <span id="cfd-total">£0.00</span>
+      </div>
+    </div>
+
+    <div class="cfd-promo-box" id="cfd-status-panel">
+        <div class="cfd-slide-content">
+          <div class="cfd-badge">MEGA VALUE OFFER</div>
+          <h2>ANY 3 MEALS FOR</h2>
+          <div class="cfd-price-tag">£12.00</div>
+          <div class="cfd-slide-list">
+            <div><strong>Meal 1:</strong> 1 Piece Chicken, 3 Nuggets &amp; Reg Chips</div><div><strong>Meal 2:</strong> 2 Piece Chicken &amp; Reg Chips</div><div><strong>Meal 3:</strong> 5 Nuggets &amp; Reg Chips</div><div><strong>Meal 4:</strong> Quarter Pounder &amp; Reg Chips</div><div><strong>Meal 5:</strong> 3 Crunchy Strips &amp; Reg Chips</div>
+          </div>
+        </div>
+        <div class="cfd-dots"><div class="cfd-dot active"></div><div class="cfd-dot "></div><div class="cfd-dot "></div><div class="cfd-dot "></div><div class="cfd-dot "></div></div>
+      </div>
+  </div>
+
+  <button class="cfd-exit-btn" onclick="disableCustomerMode()">Exit Customer Screen</button>
+</div>
+
+<!-- Daily Report Modal (Stock Totals, Hourly Report, Order History, X/Z-Reports & CSV) -->
+<div class="modal" id="report-modal" style="display: none;">
+  <div class="modal-content">
+    <h2>Daily Sales &amp; Stock Reports</h2>
+    <div class="stat-line"><span>Total Orders:</span><strong id="rep-count">0</strong></div>
+    <div class="stat-line"><span>Cash Sales:</span><strong id="rep-cash">£0.00</strong></div>
+    <div class="stat-line"><span>Card Sales:</span><strong id="rep-card">£0.00</strong></div>
+    <div class="stat-line" style="color: var(--green-bright); font-size: 1.25rem;"><span>Grand Total:</span><strong id="rep-total">£0.00</strong></div>
+
+    <!-- 2-Column Breakdown: Individual Stock Sold & Hourly Sales Today -->
+    <div class="rep-split">
+      <div class="rep-breakdown-box stock-highlight">
+        <div class="rep-breakdown-title">Individual Stock Sold</div>
+        <div id="rep-stock-list"><div style="color:var(--muted); font-size:0.85rem;">No stock sold yet today.</div></div>
+      </div>
+      <div class="rep-breakdown-box">
+        <div class="rep-breakdown-title">Hourly Sales Today</div>
+        <div id="rep-hourly-list"><div style="color:var(--muted); font-size:0.85rem;">No hourly sales yet today.</div></div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button style="background: #6a1b9a; border: 1px solid #ce93d8; grid-column: span 3;" onclick="openOrderHistoryModal()">Order History &amp; Reprint Any Past Receipt</button>
+      <button style="background: #1565c0; border: 1px solid #64b5f6;" onclick="printXZReport('X')">Print X-Report</button>
+      <button style="background: #1b5e20; border: 2px solid var(--green-bright);" onclick="printXZReport('Z')">Print Z-Report</button>
+      <button style="background: #4e342e; border: 1px solid #ffb74d;" onclick="printHourlyReport()">Hourly Report</button>
+      <button style="background: var(--green);" onclick="exportCSV()">Export CSV</button>
+      <button style="background: var(--red);" onclick="resetDay()">Reset Day</button>
+      <button style="background: #444;" onclick="closeModal('report-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- On-Screen Menu & PIN Editor Modal -->
+<div class="modal" id="editor-modal" style="display: none;">
+  <div class="modal-content" style="width: 600px;">
+    <h2 id="editor-heading">Menu, Price &amp; PIN Editor</h2>
+
+    <!-- Change 4-Digit Login PIN -->
+    <!-- Manage 1 Admin + 3 Staff Accounts & 4-Digit PINs -->
+    <div style="background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--green-bright); margin-bottom: 12px;">
+      <div style="font-weight: bold; color: var(--green-bright); margin-bottom: 8px; font-size: 0.95rem;">Admin &amp; Staff Logins (4-Digit PINs)</div>
+      <div id="user-accounts-editor" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;"></div>
+      <button onclick="saveAllUserAccounts()" style="width: 100%; padding: 9px; border: none; border-radius: 6px; background: var(--green); color: #fff; font-weight: bold; cursor: pointer;">Save Admin &amp; Staff Names / PINs</button>
+    </div>
+
+    <div class="editor-form">
+      <select id="ed-cat"><option value="Meals (1–14)">Meals (1–14)</option><option value="Special Deals">Special Deals</option><option value="Wraps">Wraps</option><option value="Burgers Only">Burgers Only</option><option value="Chicken &amp; Wings">Chicken &amp; Wings</option><option value="Sides &amp; Chips">Sides &amp; Chips</option><option value="Desserts &amp; Drinks">Desserts &amp; Drinks</option><option value="Meal Add-Ons">Meal Add-Ons</option></select>
+      <input type="text" id="ed-name" placeholder="Item Name (e.g. Spicy Wings Meal)">
+      <input type="text" id="ed-sub" placeholder="Short Description (optional)">
+      <input type="number" step="0.01" id="ed-price" placeholder="Price in £ (e.g. 5.50)">
+      <div class="editor-form-btns">
+        <button id="ed-save-btn" style="background: var(--green);" onclick="saveMenuItem()">+ Add Item to Menu</button>
+        <button id="ed-cancel-btn" style="background: rgb(85, 85, 85); display: none; flex: 0.45 1 0%;" onclick="cancelEditItem()">Cancel Edit</button>
+      </div>
+    </div>
+    <div class="editor-list" id="editor-list">
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #1 2 Pcs Chicken Meal — £5.50
+              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #2 5 Spicy Wings Meal — £5.00
+              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #3 3 Pcs Chicken Meal — £6.99
+              <br><small style="color:var(--muted);">2 Spicy Wings, Reg Fries, Can</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #4 1 Pc Chicken Meal — £5.99
+              <br><small style="color:var(--muted);">3 Wings, 1 Apple Pie, Fries, Can</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #5 Chicken Burger + 4 Wings — £6.99
+              <br><small style="color:var(--muted);">4 Spicy Wings, Reg Fries, Can</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 4)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 4)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #6 Chicken Burger Meal — £6.00
+              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 5)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 5)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #7 Cheese Burger Meal — £5.00
+              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 6)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 6)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #8 Value Box Meal — £6.50
+              <br><small style="color:var(--muted);">2 Pcs Chicken, 2 Wings, Fries, Can</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 7)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 7)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #9 1/4 Pounder Meal — £6.00
+              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 8)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 8)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #10 1/2 Pounder Meal — £8.00
+              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 9)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 9)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #11 Value Burger Meal — £6.50
+              <br><small style="color:var(--muted);">With 2 Wings, Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 10)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 10)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #12 Veggie Burger Meal — £6.00
+              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 11)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 11)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #13 Beans Burger Meal — £6.00
+              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 12)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 12)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> #14 Fish Burger Meal — £6.00
+              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 13)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 13)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> 2 Mini Strip Burgers — £5.00
+              <br><small style="color:var(--muted);">2 for £5 Offer</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 14)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 14)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> 3 Strips Meal — £4.50
+              <br><small style="color:var(--muted);">1 Reg Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 15)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 15)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> 5 Strips Meal — £6.00
+              <br><small style="color:var(--muted);">1 Reg Fries &amp; Can Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 16)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 16)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> 4 Fish Finger Meal — £5.00
+              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 17)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 17)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meals (1–14)]</strong> Fish (Cod) &amp; Chips — £10.00
+              <br><small style="color:var(--muted);">Served with Chips</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 18)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 18)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Special Deals]</strong> Any 3 Burgers for £10 — £10.00
+              <br><small style="color:var(--muted);">Sun &amp; Mon Only — Tap to Choose 3</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Special Deals', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Special Deals', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Special Deals]</strong> Any 3 Meals for £12 — £12.00
+              <br><small style="color:var(--muted);">Meals 1–5 — Tap to Choose 3</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Special Deals', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Special Deals', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Special Deals]</strong> Special Family Bucket — £13.99
+              <br><small style="color:var(--muted);">7 Pc Chicken, 4 Wings, 3 Reg Chips</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Special Deals', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Special Deals', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Wraps]</strong> Chicken Strips Wrap Meal — £6.99
+              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Wraps', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Wraps]</strong> Falafel Wrap Meal — £6.99
+              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Wraps', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Wraps]</strong> Veggie Wrap Meal — £6.99
+              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Wraps', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Wraps]</strong> Beef Wrap Meal — £6.99
+              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Wraps', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> Cheese Burger — £3.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> Chicken Steak Burger — £3.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> Chicken Fillet Burger — £4.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> 1/4 Pounder Burger — £4.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> 1/2 Pounder Burger — £5.50
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 4)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 4)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> Veggie Burger — £4.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 5)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 5)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> Spicy Bean Burger — £4.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 6)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 6)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> Fish Burger — £4.00
+              <br><small style="color:var(--muted);">Burger Only</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 7)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 7)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Burgers Only]</strong> 4 Fish Fingers Only — £3.00
+              <br><small style="color:var(--muted);">No Fries/Drink</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 8)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 8)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 1 Pc Chicken — £2.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 2 Pcs Chicken — £3.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 3 Pcs Chicken — £5.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 4 Pcs Chicken — £6.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 6 Pcs Chicken — £8.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 4)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 4)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 8 Pcs Chicken — £12.00
+              <br><small style="color:var(--muted);">Mega Chicken Deal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 5)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 5)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 10 Pcs Chicken — £15.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 6)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 6)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 12 Pcs Chicken — £18.00
+              <br><small style="color:var(--muted);">Mega Chicken Deal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 7)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 7)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 20 Pcs Chicken — £25.00
+              <br><small style="color:var(--muted);">Mega Chicken Deal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 8)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 8)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 2 Wings — £1.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 9)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 9)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 3 Wings — £1.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 10)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 10)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 4 Wings — £1.80
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 11)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 11)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 5 Wings — £2.30
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 12)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 12)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 6 Wings — £2.70
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 13)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 13)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 10 Wings — £4.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 14)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 14)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Chicken &amp; Wings]</strong> 20 Hot Wings — £9.00
+              <br><small style="color:var(--muted);">Mega Deal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 15)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 15)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Small Chips — £1.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Large Chips — £2.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Fat Chips (Small/Med) — £2.00
+              <br><small style="color:var(--muted);">Traditional Fat Chips</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Fat Chips (Large) — £2.50
+              <br><small style="color:var(--muted);">Traditional Fat Chips</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Chips &amp; Cheese — £2.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 4)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 4)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Peri Peri Chips — £2.30
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 5)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 5)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 4 Chicken Nuggets — £2.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 6)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 6)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 6 Chicken Nuggets — £3.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 7)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 7)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 10 Chicken Nuggets — £5.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 8)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 8)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 20 Chicken Nuggets — £9.00
+              <br><small style="color:var(--muted);">Mega Deal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 9)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 9)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 8 Chicken Bites — £3.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 10)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 10)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 4 Mozzarella Sticks — £2.50
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 11)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 11)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> 8 Onion Rings — £3.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 12)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 12)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Small Coleslaw — £1.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 13)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 13)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Sides &amp; Chips]</strong> Dip Sauce — £0.30
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 14)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 14)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> 1 Apple Pie — £1.20
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> 2 Apple Pies — £2.00
+              <br><small style="color:var(--muted);">2 for £2.00</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> Chocolate Cake Slice — £2.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> Cheese Cake Slice — £2.00
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> 1 Chocolate Doughnut — £1.20
+              
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 4)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 4)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> 2 Chocolate Doughnuts — £2.00
+              <br><small style="color:var(--muted);">2 for £2.00</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 5)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 5)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> Can Drink — £1.00
+              <br><small style="color:var(--muted);">Pepsi / 7Up / Mirinda</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 6)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 6)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Desserts &amp; Drinks]</strong> 1.5 Ltr Bottle Drink — £2.75
+              <br><small style="color:var(--muted);">Pepsi / 7Up</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 7)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 7)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meal Add-Ons]</strong> + Add Chips to Offer — £1.50
+              <br><small style="color:var(--muted);">Extra Chips</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 0)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 0)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meal Add-Ons]</strong> + Add 4 Onion Rings — £1.00
+              <br><small style="color:var(--muted);">To any meal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 1)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 1)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meal Add-Ons]</strong> + Add Peri Salt on Chips — £0.30
+              <br><small style="color:var(--muted);">Extra seasoning</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 2)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 2)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meal Add-Ons]</strong> + Add Apple Pie — £1.20
+              <br><small style="color:var(--muted);">To any meal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 3)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 3)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meal Add-Ons]</strong> + Add 2 Mozzarella Sticks — £1.00
+              <br><small style="color:var(--muted);">To any meal</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 4)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 4)">Delete</button>
+            </div>
+          </div>
+        
+          <div class="editor-item ">
+            <span>
+              <strong>[Meal Add-Ons]</strong> + Extra Sauce — £0.30
+              <br><small style="color:var(--muted);">Per pot</small>
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 5)">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 5)">Delete</button>
+            </div>
+          </div>
+        </div>
+    <div class="modal-actions">
+      <button style="background: #1b5e20; border: 2px solid var(--green-bright);" onclick="downloadUpdatedEPOS()">Save Menu to USB File</button>
+      <button style="background: var(--red);" onclick="resetDefaultMenu()">Restore Original</button>
+      <button style="background: #444;" onclick="closeEditor()">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Settings Modal -->
+<div id="settings-modal" class="modal">
+  <div class="modal-content" style="width: 680px;">
+    <h2>Till &amp; Shop Settings</h2>
+
+    <!-- 1. Shop & Receipt Header Details -->
+    <div class="editor-form">
+      <div style="font-weight:bold; color:var(--green-bright); margin-bottom:4px;">1. Shop &amp; Receipt Details</div>
+      <input type="text" id="set-shop-name" placeholder="Shop Name (e.g. CHICKEN VILLAGE & GRILL)">
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <input type="text" id="set-shop-addr1" placeholder="Address Line 1 (e.g. 105 Plaistow Road)">
+        <input type="text" id="set-shop-addr2" placeholder="Address Line 2 (e.g. Plaistow, London E15 3ET)">
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <input type="text" id="set-shop-tel" placeholder="Telephone (e.g. 07944114005)">
+        <input type="text" id="set-receipt-footer" placeholder="Receipt Footer (e.g. Thank you for your order!)">
+      </div>
+    </div>
+
+    <!-- 2. Owner Discount Percentage -->
+    <div class="editor-form">
+      <div style="font-weight:bold; color:var(--green-bright); margin-bottom:4px;">2. Owner Discount Button (%)</div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <label for="set-owner-disc" style="font-size:0.92rem; color:var(--muted);">Discount Percentage (%):</label>
+        <input type="number" id="set-owner-disc" min="1" max="100" step="1" value="10" style="width:110px; text-align:center; font-weight:bold;">
+        <span style="font-size:0.85rem; color:var(--muted);">Updates the basket discount button &amp; receipt label</span>
+      </div>
+    </div>
+
+    <!-- 3. Admin & Staff PIN Accounts -->
+    <div class="editor-form">
+      <div style="font-weight:bold; color:var(--green-bright); margin-bottom:4px;">3. Admin &amp; Staff Login PINs</div>
+      <div id="settings-users-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px;"></div>
+    </div>
+
+    <!-- 4. Save All Settings & Quick Hardware Tests -->
+    <div class="modal-actions" style="grid-template-columns: repeat(3, 1fr); margin-bottom:10px;">
+      <button style="background:var(--green); border:1px solid var(--green-bright);" onclick="saveAllSettings()">Save All Settings</button>
+      <button style="background:#1565c0;" onclick="testPrinterAndDrawer()">Test Receipt &amp; Drawer</button>
+      <button style="background:#4e342e;" onclick="downloadUpdatedEPOS()">Backup epos.html</button>
+    </div>
+    <div class="modal-actions" style="grid-template-columns: 1fr;">
+      <button style="background:var(--red);" onclick="closeModal('settings-modal')">Close Settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden 80mm Customer Thermal Receipt Layout -->
+<div id="receipt-print" class="">
+  <div class="r-center r-bold" style="font-size: 15px;">CHICKEN VILLAGE &amp; GRILL</div>
+  <div class="r-center">105 Plaistow Road</div>
+  <div class="r-center">Plaistow, London E15 3ET</div>
+  <div class="r-center">Tel: 07944114005</div>
+  <div class="r-line"></div>
+  <div class="r-row"><span id="r-order">Order #101</span><span id="r-date"></span></div>
+  <div class="r-line"></div>
+  <div id="r-items"></div>
+  <div class="r-line"></div>
+  <div class="r-row" id="r-subtotal-row" style="display:none;"><span>Subtotal:</span><span id="r-subtotal">£0.00</span></div>
+  <div class="r-row" id="r-discount-row" style="display:none;"><span>Owner Discount (10%):</span><span id="r-discount">-£0.00</span></div>
+  <div class="r-row r-bold" style="font-size: 14px;"><span>TOTAL</span><span id="r-total">£0.00</span></div>
+  <div class="r-row"><span>Payment:</span><span id="r-method">CASH</span></div>
+  <div id="r-cash-details" style="display: none;">
+    <div class="r-row"><span>Cash Tendered:</span><span id="r-tendered">£0.00</span></div>
+    <div class="r-row r-bold"><span>Change Given:</span><span id="r-change">£0.00</span></div>
+  </div>
+  <div class="r-line"></div>
+  <div class="r-center">Thank you for your order!</div>
+</div>
+<!-- Hidden 80mm X-Report / End-of-Day Z-Report Layout -->
+<div id="zreport-print">
+  <div class="r-center r-bold" style="font-size: 15px;">CHICKEN VILLAGE &amp; GRILL</div>
+  <div class="r-center">105 Plaistow Road, London E15 3ET</div>
+  <div class="r-line"></div>
+  <div class="r-center r-bold" style="font-size: 15px;" id="z-title">END OF DAY Z-REPORT</div>
+  <div class="r-center" style="font-size: 11px;" id="z-subtitle">Final Shift Closing Summary</div>
+  <div class="r-center" id="z-date">25/11/2026, 19:10</div>
+  <div class="r-line"></div>
+  <div class="r-row"><span>Total Orders:</span><span class="r-bold" id="z-count">1</span></div>
+  <div class="r-row"><span>Cash Sales:</span><span class="r-bold" id="z-cash">£25.48</span></div>
+  <div class="r-row"><span>Card Sales:</span><span class="r-bold" id="z-card">£0.00</span></div>
+  <div class="r-line"></div>
+  <div class="r-row r-bold" style="font-size: 15px;"><span>GRAND TOTAL:</span><span id="z-total">£25.48</span></div>
+  <div class="r-line"></div>
+  <div class="r-center r-bold">INDIVIDUAL STOCK SOLD</div>
+  <div id="z-stock-breakdown" style="margin-top: 4px;"><div class="r-row"><span>Spicy Wings:</span><span class="r-bold">9</span></div><div class="r-row"><span>Regular Chips:</span><span class="r-bold">4</span></div><div class="r-row"><span>Can Drinks:</span><span class="r-bold">4</span></div><div class="r-row"><span>Chicken Pieces:</span><span class="r-bold">1</span></div><div class="r-row"><span>Apple Pies:</span><span class="r-bold">1</span></div><div class="r-row"><span>Chicken Fillet Burgers:</span><span class="r-bold">1</span></div><div class="r-row"><span>Value Burgers:</span><span class="r-bold">1</span></div><div class="r-row"><span>Veggie Burgers:</span><span class="r-bold">1</span></div></div>
+  <div class="r-line"></div>
+  <div class="r-center r-bold">HOURLY SALES BREAKDOWN</div>
+  <div id="z-hourly-breakdown" style="margin-top: 4px;"><div class="r-row"><span>19:00 - 19:59 (1 ord)</span><span>£25.48</span></div></div>
+  <div class="r-line"></div>
+  <div class="r-center" id="z-footer">End of Shift Summary — Till Reset</div>
+</div>
+
+<!-- Hidden 80mm Dedicated Hourly Sales Report Layout -->
+<div id="hourly-print">
+  <div class="r-center r-bold" style="font-size: 15px;">CHICKEN VILLAGE &amp; GRILL</div>
+  <div class="r-center">105 Plaistow Road, London E15 3ET</div>
+  <div class="r-line"></div>
+  <div class="r-center r-bold" style="font-size: 15px;">HOURLY SALES REPORT</div>
+  <div class="r-center" id="h-date"></div>
+  <div class="r-line"></div>
+  <div id="h-breakdown" style="margin-top: 4px;"></div>
+  <div class="r-line"></div>
+  <div class="r-row"><span>Total Orders:</span><span class="r-bold" id="h-count">0</span></div>
+  <div class="r-row r-bold" style="font-size: 14px;"><span>TOTAL TAKINGS:</span><span id="h-total">£0.00</span></div>
+  <div class="r-line"></div>
+  <div class="r-center">Hourly Performance Summary</div>
+</div>
+
+<script>
+
+// === PHYSICAL FILE PERSISTENCE BRIDGE (C:\CVG_Till\till_data.json) ===
+let __cvgHasDiskData = false;
+(function() {
+  if (!window.location.protocol.startsWith('http')) return;
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/load?t=' + Date.now(), false);
+    xhr.send(null);
+    if (xhr.status === 200 && xhr.responseText) {
+      const saved = JSON.parse(xhr.responseText);
+      const keys = Object.keys(saved);
+      if (keys.length > 0) {
+        __cvgHasDiskData = true;
+        keys.forEach(k => Storage.prototype.setItem.call(localStorage, k, saved[k]));
+      }
+    }
+  } catch (e) { console.warn('File load skipped:', e); }
+
+  const syncToDisk = () => {
+    try {
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        dump[k] = localStorage.getItem(k);
+      }
+      fetch('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dump)
+      }).catch(() => {});
+    } catch (e) {}
+  };
+
+  const origSet = Storage.prototype.setItem;
+  const origRemove = Storage.prototype.removeItem;
+  Storage.prototype.setItem = function(k, v) {
+    origSet.call(this, k, v);
+    if (this === localStorage) syncToDisk();
+  };
+  Storage.prototype.removeItem = function(k) {
+    origRemove.call(this, k);
+    if (this === localStorage) syncToDisk();
+  };
+})();
+
+// === CVG FULL DATA SNAPSHOT RESTORE (Only used if till_data.json has no saved data yet) ===
+// /*CVG_SNAPSHOT_START*/
+  window.__CVG_EMBEDDED_DATA__ = {"cvg_order_num":"102","cvg_business_date":"25/11/2026","cvg_till_open":"false","cvg_menu":"{\"Meals (1–14)\":[{\"id\":101,\"name\":\"#1 2 Pcs Chicken Meal\",\"sub\":\"1 Reg Fries, Can Drink\",\"price\":5.5},{\"id\":102,\"name\":\"#2 5 Spicy Wings Meal\",\"sub\":\"1 Reg Fries, Can Drink\",\"price\":5},{\"id\":103,\"name\":\"#3 3 Pcs Chicken Meal\",\"sub\":\"2 Spicy Wings, Reg Fries, Can\",\"price\":6.99},{\"id\":104,\"name\":\"#4 1 Pc Chicken Meal\",\"sub\":\"3 Wings, 1 Apple Pie, Fries, Can\",\"price\":5.99},{\"id\":105,\"name\":\"#5 Chicken Burger + 4 Wings\",\"sub\":\"4 Spicy Wings, Reg Fries, Can\",\"price\":6.99},{\"id\":106,\"name\":\"#6 Chicken Burger Meal\",\"sub\":\"1 Reg Fries, Can Drink\",\"price\":6},{\"id\":107,\"name\":\"#7 Cheese Burger Meal\",\"sub\":\"1 Reg Fries, Can Drink\",\"price\":5},{\"id\":108,\"name\":\"#8 Value Box Meal\",\"sub\":\"2 Pcs Chicken, 2 Wings, Fries, Can\",\"price\":6.5},{\"id\":109,\"name\":\"#9 1/4 Pounder Meal\",\"sub\":\"Fries & Can Drink\",\"price\":6},{\"id\":110,\"name\":\"#10 1/2 Pounder Meal\",\"sub\":\"Fries & Can Drink\",\"price\":8},{\"id\":111,\"name\":\"#11 Value Burger Meal\",\"sub\":\"With 2 Wings, Fries & Can Drink\",\"price\":6.5},{\"id\":112,\"name\":\"#12 Veggie Burger Meal\",\"sub\":\"Fries & Can Drink\",\"price\":6},{\"id\":113,\"name\":\"#13 Beans Burger Meal\",\"sub\":\"Fries & Can Drink\",\"price\":6},{\"id\":114,\"name\":\"#14 Fish Burger Meal\",\"sub\":\"Fries & Can Drink\",\"price\":6},{\"id\":204,\"name\":\"2 Mini Strip Burgers\",\"sub\":\"2 for £5 Offer\",\"price\":5},{\"id\":205,\"name\":\"3 Strips Meal\",\"sub\":\"1 Reg Fries & Can Drink\",\"price\":4.5},{\"id\":206,\"name\":\"5 Strips Meal\",\"sub\":\"1 Reg Fries & Can Drink\",\"price\":6},{\"id\":211,\"name\":\"4 Fish Finger Meal\",\"sub\":\"With Fries & Drink\",\"price\":5},{\"id\":212,\"name\":\"Fish (Cod) & Chips\",\"sub\":\"Served with Chips\",\"price\":11}],\"Special Deals\":[{\"id\":201,\"name\":\"Any 3 Burgers for £10\",\"sub\":\"Sun & Mon Only — Tap to Choose 3\",\"price\":10,\"dealType\":\"3_BURGERS\"},{\"id\":202,\"name\":\"Any 3 Meals for £12\",\"sub\":\"Meals 1–5 — Tap to Choose 3\",\"price\":12,\"dealType\":\"3_MEALS\"},{\"id\":203,\"name\":\"Special Family Bucket\",\"sub\":\"7 Pc Chicken, 4 Wings, 3 Reg Chips\",\"price\":13.99}],\"Wraps\":[{\"id\":207,\"name\":\"Chicken Strips Wrap Meal\",\"sub\":\"With Fries & Drink\",\"price\":6.99},{\"id\":208,\"name\":\"Falafel Wrap Meal\",\"sub\":\"With Fries & Drink\",\"price\":6.99},{\"id\":209,\"name\":\"Veggie Wrap Meal\",\"sub\":\"With Fries & Drink\",\"price\":6.99},{\"id\":210,\"name\":\"Beef Wrap Meal\",\"sub\":\"With Fries & Drink\",\"price\":6.99}],\"Burgers Only\":[{\"id\":301,\"name\":\"Cheese Burger\",\"sub\":\"Burger Only\",\"price\":3},{\"id\":302,\"name\":\"Chicken Steak Burger\",\"sub\":\"Burger Only\",\"price\":3},{\"id\":303,\"name\":\"Chicken Fillet Burger\",\"sub\":\"Burger Only\",\"price\":4},{\"id\":304,\"name\":\"1/4 Pounder Burger\",\"sub\":\"Burger Only\",\"price\":4},{\"id\":305,\"name\":\"1/2 Pounder Burger\",\"sub\":\"Burger Only\",\"price\":5.5},{\"id\":306,\"name\":\"Veggie Burger\",\"sub\":\"Burger Only\",\"price\":4},{\"id\":307,\"name\":\"Spicy Bean Burger\",\"sub\":\"Burger Only\",\"price\":4},{\"id\":308,\"name\":\"Fish Burger\",\"sub\":\"Burger Only\",\"price\":4},{\"id\":309,\"name\":\"4 Fish Fingers Only\",\"sub\":\"No Fries/Drink\",\"price\":3}],\"Chicken & Wings\":[{\"id\":401,\"name\":\"1 Pc Chicken\",\"sub\":\"\",\"price\":2},{\"id\":402,\"name\":\"2 Pcs Chicken\",\"sub\":\"\",\"price\":3.5},{\"id\":403,\"name\":\"3 Pcs Chicken\",\"sub\":\"\",\"price\":5},{\"id\":404,\"name\":\"4 Pcs Chicken\",\"sub\":\"\",\"price\":6},{\"id\":405,\"name\":\"6 Pcs Chicken\",\"sub\":\"\",\"price\":8.5},{\"id\":406,\"name\":\"8 Pcs Chicken\",\"sub\":\"Mega Chicken Deal\",\"price\":12},{\"id\":407,\"name\":\"10 Pcs Chicken\",\"sub\":\"\",\"price\":15.5},{\"id\":408,\"name\":\"12 Pcs Chicken\",\"sub\":\"Mega Chicken Deal\",\"price\":18},{\"id\":409,\"name\":\"20 Pcs Chicken\",\"sub\":\"Mega Chicken Deal\",\"price\":25},{\"id\":410,\"name\":\"2 Wings\",\"sub\":\"\",\"price\":1},{\"id\":411,\"name\":\"3 Wings\",\"sub\":\"\",\"price\":1.5},{\"id\":412,\"name\":\"4 Wings\",\"sub\":\"\",\"price\":1.8},{\"id\":413,\"name\":\"5 Wings\",\"sub\":\"\",\"price\":2.3},{\"id\":414,\"name\":\"6 Wings\",\"sub\":\"\",\"price\":2.7},{\"id\":415,\"name\":\"10 Wings\",\"sub\":\"\",\"price\":4.5},{\"id\":416,\"name\":\"20 Hot Wings\",\"sub\":\"Mega Deal\",\"price\":9}],\"Sides & Chips\":[{\"id\":501,\"name\":\"Small Chips\",\"sub\":\"\",\"price\":1.5},{\"id\":502,\"name\":\"Large Chips\",\"sub\":\"\",\"price\":2},{\"id\":503,\"name\":\"Fat Chips (Small/Med)\",\"sub\":\"Traditional Fat Chips\",\"price\":2},{\"id\":504,\"name\":\"Fat Chips (Large)\",\"sub\":\"Traditional Fat Chips\",\"price\":2.5},{\"id\":505,\"name\":\"Chips & Cheese\",\"sub\":\"\",\"price\":2.5},{\"id\":506,\"name\":\"Peri Peri Chips\",\"sub\":\"\",\"price\":2.3},{\"id\":507,\"name\":\"4 Chicken Nuggets\",\"sub\":\"\",\"price\":2.5},{\"id\":508,\"name\":\"6 Chicken Nuggets\",\"sub\":\"\",\"price\":3.5},{\"id\":509,\"name\":\"10 Chicken Nuggets\",\"sub\":\"\",\"price\":5},{\"id\":510,\"name\":\"20 Chicken Nuggets\",\"sub\":\"Mega Deal\",\"price\":9},{\"id\":511,\"name\":\"8 Chicken Bites\",\"sub\":\"\",\"price\":3},{\"id\":512,\"name\":\"4 Mozzarella Sticks\",\"sub\":\"\",\"price\":2.5},{\"id\":513,\"name\":\"8 Onion Rings\",\"sub\":\"\",\"price\":3},{\"id\":514,\"name\":\"Small Coleslaw\",\"sub\":\"\",\"price\":1},{\"id\":515,\"name\":\"Dip Sauce\",\"sub\":\"\",\"price\":0.3}],\"Desserts & Drinks\":[{\"id\":601,\"name\":\"1 Apple Pie\",\"sub\":\"\",\"price\":1.2},{\"id\":602,\"name\":\"2 Apple Pies\",\"sub\":\"2 for £2.00\",\"price\":2},{\"id\":603,\"name\":\"Chocolate Cake Slice\",\"sub\":\"\",\"price\":2},{\"id\":604,\"name\":\"Cheese Cake Slice\",\"sub\":\"\",\"price\":2},{\"id\":605,\"name\":\"1 Chocolate Doughnut\",\"sub\":\"\",\"price\":1.2},{\"id\":606,\"name\":\"2 Chocolate Doughnuts\",\"sub\":\"2 for £2.00\",\"price\":2},{\"id\":607,\"name\":\"Can Drink\",\"sub\":\"Pepsi / 7Up / Mirinda\",\"price\":1},{\"id\":608,\"name\":\"1.5 Ltr Bottle Drink\",\"sub\":\"Pepsi / 7Up\",\"price\":2.75}],\"Meal Add-Ons\":[{\"id\":701,\"name\":\"+ Add Chips to Offer\",\"sub\":\"Extra Chips\",\"price\":1.5},{\"id\":702,\"name\":\"+ Add 4 Onion Rings\",\"sub\":\"To any meal\",\"price\":1},{\"id\":703,\"name\":\"+ Add Peri Salt on Chips\",\"sub\":\"Extra seasoning\",\"price\":0.3},{\"id\":704,\"name\":\"+ Add Apple Pie\",\"sub\":\"To any meal\",\"price\":1.2},{\"id\":705,\"name\":\"+ Add 2 Mozzarella Sticks\",\"sub\":\"To any meal\",\"price\":1},{\"id\":706,\"name\":\"+ Extra Sauce\",\"sub\":\"Per pot\",\"price\":0.3}]}","cvg_sales":"[{\"order\":101,\"time\":\"25/11/2026, 21:28\",\"hour\":21,\"method\":\"CASH\",\"total\":5,\"cashDetails\":{\"tendered\":10,\"change\":5},\"items\":[{\"id\":211,\"name\":\"4 Fish Finger Meal\",\"sub\":\"With Fries & Drink\",\"price\":5,\"qty\":1}]}]","cvg_exit_signal":"1795642211857","cvg_live_cfd":"{\"type\":\"UPDATE\",\"basket\":[{\"id\":212,\"name\":\"Fish (Cod) & Chips\",\"sub\":\"Served with Chips\",\"price\":11,\"qty\":1}],\"total\":11,\"orderCounter\":102,\"paidInfo\":null,\"isTillOpen\":false,\"ts\":1795642211858}","shopifySelectors":"[name='shopify-checkout-api-token'], [name='shopify-checkout-authorization-token'], [data-serialized-id='shopify-checkout-api-token'], [name='serialized-shopify-checkout-api-token'], meta[name='serialized-public-path'][content*=shopify], meta[name='serialized-graphql'][content*='shopify']","debug":"honey:core-sdk:*"};
+  // /*CVG_SNAPSHOT_END*/
+(function restoreEmbeddedSnapshot() {
+  if (__cvgHasDiskData) return;
+  if (window.__CVG_EMBEDDED_DATA__ && typeof window.__CVG_EMBEDDED_DATA__ === 'object') {
+    Object.keys(window.__CVG_EMBEDDED_DATA__).forEach(k => {
+      if (!localStorage.getItem(k)) {
+        localStorage.setItem(k, window.__CVG_EMBEDDED_DATA__[k]);
+      }
+    });
+  }
+})();
+
+// Auto-close Customer Display when Exit Till is tapped on the Cashier Screen
+(function() {
+  const isCustomerScreen = window.location.search.includes('customer=1') || window.location.pathname.toLowerCase().includes('customer');
+  try {
+    const ch = new BroadcastChannel('cvg_till_channel');
+    ch.onmessage = (ev) => {
+      if (ev.data === 'CLOSE_ALL' && isCustomerScreen) {
+        document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;background:#140808;color:#4caf50;font-size:2.6rem;font-weight:bold;letter-spacing:2px;">TILL CLOSED</div>';
+        window.open('', '_self', '');
+        window.close();
+      }
+    };
+  } catch (e) {}
+})();
+  /*__PIN_DATA_START__*/
+  const DEFAULT_PIN = "2002";
+  /*__PIN_DATA_END__*/
+
+  /*__MENU_DATA_START__*/
+  const DEFAULT_MENU = {
+  "Meals (1–14)": [
+    {
+      "id": 101,
+      "name": "#1 2 Pcs Chicken Meal",
+      "sub": "1 Reg Fries, Can Drink",
+      "price": 5.5
+    },
+    {
+      "id": 102,
+      "name": "#2 5 Spicy Wings Meal",
+      "sub": "1 Reg Fries, Can Drink",
+      "price": 5
+    },
+    {
+      "id": 103,
+      "name": "#3 3 Pcs Chicken Meal",
+      "sub": "2 Spicy Wings, Reg Fries, Can",
+      "price": 6.99
+    },
+    {
+      "id": 104,
+      "name": "#4 1 Pc Chicken Meal",
+      "sub": "3 Wings, 1 Apple Pie, Fries, Can",
+      "price": 5.99
+    },
+    {
+      "id": 105,
+      "name": "#5 Chicken Burger + 4 Wings",
+      "sub": "4 Spicy Wings, Reg Fries, Can",
+      "price": 6.99
+    },
+    {
+      "id": 106,
+      "name": "#6 Chicken Burger Meal",
+      "sub": "1 Reg Fries, Can Drink",
+      "price": 6
+    },
+    {
+      "id": 107,
+      "name": "#7 Cheese Burger Meal",
+      "sub": "1 Reg Fries, Can Drink",
+      "price": 5
+    },
+    {
+      "id": 108,
+      "name": "#8 Value Box Meal",
+      "sub": "2 Pcs Chicken, 2 Wings, Fries, Can",
+      "price": 6.5
+    },
+    {
+      "id": 109,
+      "name": "#9 1/4 Pounder Meal",
+      "sub": "Fries & Can Drink",
+      "price": 6
+    },
+    {
+      "id": 110,
+      "name": "#10 1/2 Pounder Meal",
+      "sub": "Fries & Can Drink",
+      "price": 8
+    },
+    {
+      "id": 111,
+      "name": "#11 Value Burger Meal",
+      "sub": "With 2 Wings, Fries & Can Drink",
+      "price": 6.5
+    },
+    {
+      "id": 112,
+      "name": "#12 Veggie Burger Meal",
+      "sub": "Fries & Can Drink",
+      "price": 6
+    },
+    {
+      "id": 113,
+      "name": "#13 Beans Burger Meal",
+      "sub": "Fries & Can Drink",
+      "price": 6
+    },
+    {
+      "id": 114,
+      "name": "#14 Fish Burger Meal",
+      "sub": "Fries & Can Drink",
+      "price": 6
+    },
+    {
+      "id": 204,
+      "name": "2 Mini Strip Burgers",
+      "sub": "2 for £5 Offer",
+      "price": 5
+    },
+    {
+      "id": 205,
+      "name": "3 Strips Meal",
+      "sub": "1 Reg Fries & Can Drink",
+      "price": 4.5
+    },
+    {
+      "id": 206,
+      "name": "5 Strips Meal",
+      "sub": "1 Reg Fries & Can Drink",
+      "price": 6
+    },
+    {
+      "id": 211,
+      "name": "4 Fish Finger Meal",
+      "sub": "With Fries & Drink",
+      "price": 5
+    },
+    {
+      "id": 212,
+      "name": "Fish (Cod) & Chips",
+      "sub": "Served with Chips",
+      "price": 11
+    }
+  ],
+  "Special Deals": [
+    {
+      "id": 201,
+      "name": "Any 3 Burgers for £10",
+      "sub": "Sun & Mon Only — Tap to Choose 3",
+      "price": 10,
+      "dealType": "3_BURGERS"
+    },
+    {
+      "id": 202,
+      "name": "Any 3 Meals for £12",
+      "sub": "Meals 1–5 — Tap to Choose 3",
+      "price": 12,
+      "dealType": "3_MEALS"
+    },
+    {
+      "id": 203,
+      "name": "Special Family Bucket",
+      "sub": "7 Pc Chicken, 4 Wings, 3 Reg Chips",
+      "price": 13.99
+    }
+  ],
+  "Wraps": [
+    {
+      "id": 207,
+      "name": "Chicken Strips Wrap Meal",
+      "sub": "With Fries & Drink",
+      "price": 6.99
+    },
+    {
+      "id": 208,
+      "name": "Falafel Wrap Meal",
+      "sub": "With Fries & Drink",
+      "price": 6.99
+    },
+    {
+      "id": 209,
+      "name": "Veggie Wrap Meal",
+      "sub": "With Fries & Drink",
+      "price": 6.99
+    },
+    {
+      "id": 210,
+      "name": "Beef Wrap Meal",
+      "sub": "With Fries & Drink",
+      "price": 6.99
+    }
+  ],
+  "Burgers Only": [
+    {
+      "id": 301,
+      "name": "Cheese Burger",
+      "sub": "Burger Only",
+      "price": 3
+    },
+    {
+      "id": 302,
+      "name": "Chicken Steak Burger",
+      "sub": "Burger Only",
+      "price": 3
+    },
+    {
+      "id": 303,
+      "name": "Chicken Fillet Burger",
+      "sub": "Burger Only",
+      "price": 4
+    },
+    {
+      "id": 304,
+      "name": "1/4 Pounder Burger",
+      "sub": "Burger Only",
+      "price": 4
+    },
+    {
+      "id": 305,
+      "name": "1/2 Pounder Burger",
+      "sub": "Burger Only",
+      "price": 5.5
+    },
+    {
+      "id": 306,
+      "name": "Veggie Burger",
+      "sub": "Burger Only",
+      "price": 4
+    },
+    {
+      "id": 307,
+      "name": "Spicy Bean Burger",
+      "sub": "Burger Only",
+      "price": 4
+    },
+    {
+      "id": 308,
+      "name": "Fish Burger",
+      "sub": "Burger Only",
+      "price": 4
+    },
+    {
+      "id": 309,
+      "name": "4 Fish Fingers Only",
+      "sub": "No Fries/Drink",
+      "price": 3
+    }
+  ],
+  "Chicken & Wings": [
+    {
+      "id": 401,
+      "name": "1 Pc Chicken",
+      "sub": "",
+      "price": 2
+    },
+    {
+      "id": 402,
+      "name": "2 Pcs Chicken",
+      "sub": "",
+      "price": 3.5
+    },
+    {
+      "id": 403,
+      "name": "3 Pcs Chicken",
+      "sub": "",
+      "price": 5
+    },
+    {
+      "id": 404,
+      "name": "4 Pcs Chicken",
+      "sub": "",
+      "price": 6
+    },
+    {
+      "id": 405,
+      "name": "6 Pcs Chicken",
+      "sub": "",
+      "price": 8.5
+    },
+    {
+      "id": 406,
+      "name": "8 Pcs Chicken",
+      "sub": "Mega Chicken Deal",
+      "price": 12
+    },
+    {
+      "id": 407,
+      "name": "10 Pcs Chicken",
+      "sub": "",
+      "price": 15.5
+    },
+    {
+      "id": 408,
+      "name": "12 Pcs Chicken",
+      "sub": "Mega Chicken Deal",
+      "price": 18
+    },
+    {
+      "id": 409,
+      "name": "20 Pcs Chicken",
+      "sub": "Mega Chicken Deal",
+      "price": 25
+    },
+    {
+      "id": 410,
+      "name": "2 Wings",
+      "sub": "",
+      "price": 1
+    },
+    {
+      "id": 411,
+      "name": "3 Wings",
+      "sub": "",
+      "price": 1.5
+    },
+    {
+      "id": 412,
+      "name": "4 Wings",
+      "sub": "",
+      "price": 1.8
+    },
+    {
+      "id": 413,
+      "name": "5 Wings",
+      "sub": "",
+      "price": 2.3
+    },
+    {
+      "id": 414,
+      "name": "6 Wings",
+      "sub": "",
+      "price": 2.7
+    },
+    {
+      "id": 415,
+      "name": "10 Wings",
+      "sub": "",
+      "price": 4.5
+    },
+    {
+      "id": 416,
+      "name": "20 Hot Wings",
+      "sub": "Mega Deal",
+      "price": 9
+    }
+  ],
+  "Sides & Chips": [
+    {
+      "id": 501,
+      "name": "Small Chips",
+      "sub": "",
+      "price": 1.5
+    },
+    {
+      "id": 502,
+      "name": "Large Chips",
+      "sub": "",
+      "price": 2
+    },
+    {
+      "id": 503,
+      "name": "Fat Chips (Small/Med)",
+      "sub": "Traditional Fat Chips",
+      "price": 2
+    },
+    {
+      "id": 504,
+      "name": "Fat Chips (Large)",
+      "sub": "Traditional Fat Chips",
+      "price": 2.5
+    },
+    {
+      "id": 505,
+      "name": "Chips & Cheese",
+      "sub": "",
+      "price": 2.5
+    },
+    {
+      "id": 506,
+      "name": "Peri Peri Chips",
+      "sub": "",
+      "price": 2.3
+    },
+    {
+      "id": 507,
+      "name": "4 Chicken Nuggets",
+      "sub": "",
+      "price": 2.5
+    },
+    {
+      "id": 508,
+      "name": "6 Chicken Nuggets",
+      "sub": "",
+      "price": 3.5
+    },
+    {
+      "id": 509,
+      "name": "10 Chicken Nuggets",
+      "sub": "",
+      "price": 5
+    },
+    {
+      "id": 510,
+      "name": "20 Chicken Nuggets",
+      "sub": "Mega Deal",
+      "price": 9
+    },
+    {
+      "id": 511,
+      "name": "8 Chicken Bites",
+      "sub": "",
+      "price": 3
+    },
+    {
+      "id": 512,
+      "name": "4 Mozzarella Sticks",
+      "sub": "",
+      "price": 2.5
+    },
+    {
+      "id": 513,
+      "name": "8 Onion Rings",
+      "sub": "",
+      "price": 3
+    },
+    {
+      "id": 514,
+      "name": "Small Coleslaw",
+      "sub": "",
+      "price": 1
+    },
+    {
+      "id": 515,
+      "name": "Dip Sauce",
+      "sub": "",
+      "price": 0.3
+    }
+  ],
+  "Desserts & Drinks": [
+    {
+      "id": 601,
+      "name": "1 Apple Pie",
+      "sub": "",
+      "price": 1.2
+    },
+    {
+      "id": 602,
+      "name": "2 Apple Pies",
+      "sub": "2 for £2.00",
+      "price": 2
+    },
+    {
+      "id": 603,
+      "name": "Chocolate Cake Slice",
+      "sub": "",
+      "price": 2
+    },
+    {
+      "id": 604,
+      "name": "Cheese Cake Slice",
+      "sub": "",
+      "price": 2
+    },
+    {
+      "id": 605,
+      "name": "1 Chocolate Doughnut",
+      "sub": "",
+      "price": 1.2
+    },
+    {
+      "id": 606,
+      "name": "2 Chocolate Doughnuts",
+      "sub": "2 for £2.00",
+      "price": 2
+    },
+    {
+      "id": 607,
+      "name": "Can Drink",
+      "sub": "Pepsi / 7Up / Mirinda",
+      "price": 1
+    },
+    {
+      "id": 608,
+      "name": "1.5 Ltr Bottle Drink",
+      "sub": "Pepsi / 7Up",
+      "price": 2.75
+    }
+  ],
+  "Meal Add-Ons": [
+    {
+      "id": 701,
+      "name": "+ Add Chips to Offer",
+      "sub": "Extra Chips",
+      "price": 1.5
+    },
+    {
+      "id": 702,
+      "name": "+ Add 4 Onion Rings",
+      "sub": "To any meal",
+      "price": 1
+    },
+    {
+      "id": 703,
+      "name": "+ Add Peri Salt on Chips",
+      "sub": "Extra seasoning",
+      "price": 0.3
+    },
+    {
+      "id": 704,
+      "name": "+ Add Apple Pie",
+      "sub": "To any meal",
+      "price": 1.2
+    },
+    {
+      "id": 705,
+      "name": "+ Add 2 Mozzarella Sticks",
+      "sub": "To any meal",
+      "price": 1
+    },
+    {
+      "id": 706,
+      "name": "+ Extra Sauce",
+      "sub": "Per pot",
+      "price": 0.3
+    }
+  ]
+};
+ /*__MENU_DATA_END__*/
+
+  // Customer Screen Rotating Promo Slideshow Data
+  const CFD_PROMO_SLIDES = [
+    {
+      badge: "MEGA VALUE OFFER",
+      title: "ANY 3 MEALS FOR",
+      price: "£12.00",
+      lines: [
+        "<strong>Meal 1:</strong> 1 Piece Chicken, 3 Nuggets &amp; Reg Chips",
+        "<strong>Meal 2:</strong> 2 Piece Chicken &amp; Reg Chips",
+        "<strong>Meal 3:</strong> 5 Nuggets &amp; Reg Chips",
+        "<strong>Meal 4:</strong> Quarter Pounder &amp; Reg Chips",
+        "<strong>Meal 5:</strong> 3 Crunchy Strips &amp; Reg Chips"
+      ]
+    },
+    {
+      badge: "FAMILY FEAST",
+      title: "SPECIAL FAMILY BUCKET",
+      price: "£13.99",
+      lines: [
+        "<strong>7 Piece Juicy Chicken</strong>",
+        "<strong>4 Crispy Spicy Wings</strong>",
+        "<strong>3 Regular Chips</strong>",
+        "Freshly Prepared to Order • Good Food, Happier People"
+      ]
+    },
+    {
+      badge: "SUNDAY & MONDAY SPECIAL",
+      title: "ANY 3 BURGERS FOR",
+      price: "£10.00",
+      lines: [
+        "Mix &amp; Match Any 3 Eligible Burgers:",
+        "• <strong>Chicken Steak Burger</strong>",
+        "• <strong>1/4 Pounder Burger</strong>",
+        "• <strong>Chicken Fillet Burger</strong>",
+        "• <strong>Veggie Burger</strong>"
+      ]
+    },
+    {
+      badge: "QUICK BITE OFFER",
+      title: "2 MINI STRIP BURGERS",
+      price: "2 FOR £5.00",
+      lines: [
+        "2 Crispy Mini Chicken Strip Burgers for £5.00",
+        "Add Regular Chips for just <strong>+£1.50</strong>",
+        "Add any Can Drink for <strong>£1.00</strong>"
+      ]
+    },
+    {
+      badge: "TASTY DESSERTS",
+      title: "SWEET TREATS & DESSERTS",
+      price: "FROM £1.20",
+      lines: [
+        "<strong>Hot Apple Pie:</strong> £1.20 each or <strong>2 for £2.00</strong>",
+        "<strong>Chocolate Doughnuts:</strong> £1.20 each or <strong>2 for £2.00</strong>",
+        "<strong>Chocolate Cake Slice:</strong> £2.00",
+        "<strong>Cheese Cake Slice:</strong> £2.00"
+      ]
+    }
+  ];
+
+  let cfdSlideIndex = 0;
+  let cfdSlideTimer = null;
+  let cfdShowingConfirmation = false;
+
+  function renderCfdSlideshow() {
+    if (cfdShowingConfirmation) return;
+    const slide = CFD_PROMO_SLIDES[cfdSlideIndex % CFD_PROMO_SLIDES.length];
+    const dotsHtml = CFD_PROMO_SLIDES.map((_, idx) =>
+      `<div class="cfd-dot ${idx === cfdSlideIndex ? 'active' : ''}"></div>`
+    ).join('');
+
+    const panel = document.getElementById('cfd-status-panel');
+    if (panel) {
+      panel.innerHTML = `
+        <div class="cfd-slide-content">
+          <div class="cfd-badge">${slide.badge}</div>
+          <h2>${slide.title}</h2>
+          <div class="cfd-price-tag">${slide.price}</div>
+          <div class="cfd-slide-list">
+            ${slide.lines.map(l => `<div>${l}</div>`).join('')}
+          </div>
+        </div>
+        <div class="cfd-dots">${dotsHtml}</div>
+      `;
+    }
+
+    const closedBox = document.getElementById('cfd-closed-slide-container');
+    const closedDots = document.getElementById('cfd-closed-dots');
+    if (closedBox && closedDots) {
+      closedBox.innerHTML = `
+        <div class="closed-slide-card">
+          <div class="cfd-badge" style="display:inline-block;">${slide.badge}</div>
+          <h3 style="font-size:2rem; color:#fff; margin-top:4px;">${slide.title} — <span style="color:var(--green-bright);">${slide.price}</span></h3>
+          <div class="cfd-slide-list" style="margin-top:14px;">
+            ${slide.lines.map(l => `<div>${l}</div>`).join('')}
+          </div>
+        </div>
+      `;
+      closedDots.innerHTML = dotsHtml;
+    }
+  }
+
+  function startCfdSlideshow() {
+    renderCfdSlideshow();
+    if (cfdSlideTimer) clearInterval(cfdSlideTimer);
+    cfdSlideTimer = setInterval(() => {
+      if (!cfdShowingConfirmation) {
+        cfdSlideIndex = (cfdSlideIndex + 1) % CFD_PROMO_SLIDES.length;
+        renderCfdSlideshow();
+      }
+    }, 6000);
+  }
+
+  // Deal Picker Configurations (Poster Any 3 Meals for £12 & Any 3 Burgers for £10)
+  const DEAL_CONFIGS = {
+    "3_MEALS": {
+      title: "Any 3 Meals for £12.00",
+      subtitle: "Choose any 3 from Meal 1 – Meal 5 (Served with Reg Chips)",
+      price: 12.00,
+      requiredCount: 3,
+      options: [
+        { short: "Meal 1: 1 Pc Chicken + 3 Nuggets", desc: "1 Piece Chicken, 3 Nuggets, Reg Chips" },
+        { short: "Meal 2: 2 Piece Chicken", desc: "2 Piece Chicken, Reg Chips" },
+        { short: "Meal 3: 5 Nuggets", desc: "5 Nuggets, Reg Chips" },
+        { short: "Meal 4: Quarter Pounder", desc: "Quarter Pounder, Reg Chips" },
+        { short: "Meal 5: 3 Crunchy Strips", desc: "3 Crunchy Strips, Reg Chips" }
+      ]
+    },
+    "3_BURGERS": {
+      title: "Any 3 Burgers for £10.00",
+      subtitle: "Sun & Mon Only — Choose any 3 eligible burgers",
+      price: 10.00,
+      requiredCount: 3,
+      options: [
+        { short: "Chicken Steak Burger", desc: "Burger Only" },
+        { short: "1/4 Pounder Burger", desc: "Burger Only" },
+        { short: "Chicken Fillet Burger", desc: "Burger Only" },
+        { short: "Veggie Burger", desc: "Burger Only" }
+      ]
+    }
+  };
+
+  let activeDealKey = null;
+  let activeDealBaseItem = null;
+  let activeDealSelections = [];
+
+  // Multi-User Login Logic (1 Admin + 3 Staff)
+  const DEFAULT_USERS = [
+    { id: 'admin', role: 'admin', name: 'Admin', pin: typeof DEFAULT_PIN !== 'undefined' ? DEFAULT_PIN : '2002' },
+    { id: 'staff1', role: 'staff', name: 'Staff 1', pin: '1111' },
+    { id: 'staff2', role: 'staff', name: 'Staff 2', pin: '2222' },
+    { id: 'staff3', role: 'staff', name: 'Staff 3', pin: '3333' }
+  ];
+
+  let tillUsers = JSON.parse(localStorage.getItem('cvg_users') || 'null') || JSON.parse(JSON.stringify(DEFAULT_USERS));
+  let currentUser = null;
+  let enteredPin = "";
+
+  function applyRolePermissions() {
+    const isAdmin = currentUser && currentUser.role === 'admin';
+    const badge = document.getElementById('active-user-badge');
+    if (badge) {
+      badge.innerText = currentUser ? `${currentUser.name} (${currentUser.role.toUpperCase()})` : 'Not Logged In';
+    }
+    ['btn-admin-menu', 'btn-admin-settings', 'btn-admin-report', 'btn-admin-exit'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = isAdmin ? 'inline-block' : 'none';
+    });
+  }
+
+  function updatePinDots() {
+    for (let i = 0; i < 4; i++) {
+      const dot = document.getElementById(`dot-${i}`);
+      if (dot) dot.classList.toggle('filled', i < enteredPin.length);
+    }
+  }
+
+  function pressPinDigit(digit) {
+    if (enteredPin.length >= 4) return;
+    document.getElementById('login-error').innerText = "";
+    enteredPin += digit;
+    updatePinDots();
+    if (enteredPin.length === 4) {
+      setTimeout(verifyPin, 120);
+    }
+  }
+
+  function clearPinInput() {
+    enteredPin = "";
+    document.getElementById('login-error').innerText = "";
+    updatePinDots();
+  }
+
+  function verifyPin() {
+    const matched = tillUsers.find(u => u.pin === enteredPin);
+    if (matched) {
+      currentUser = matched;
+      applyRolePermissions();
+      document.getElementById('login-screen').style.display = 'none';
+      enteredPin = "";
+      updatePinDots();
+      requestFullScreenSafe();
+    } else {
+      document.getElementById('login-error').innerText = "Incorrect PIN — Try Again";
+      enteredPin = "";
+      updatePinDots();
+    }
+  }
+
+  function lockTillScreen() {
+    currentUser = null;
+    enteredPin = "";
+    applyRolePermissions();
+    document.getElementById('login-error').innerText = "";
+    updatePinDots();
+    document.getElementById('login-screen').style.display = 'flex';
+  }
+
+  function renderUserAccountsEditor() {
+    const container = document.getElementById('user-accounts-editor');
+    if (!container) return;
+    container.innerHTML = tillUsers.map((u, idx) => `
+      <div style="background: var(--card); border: 1px solid var(--border); padding: 8px; border-radius: 6px; display: flex; flex-direction: column; gap: 5px;">
+        <span style="font-size: 0.75rem; font-weight: bold; color: ${u.role === 'admin' ? '#ffb74d' : 'var(--green-bright)'};">${u.role === 'admin' ? 'ADMIN' : 'STAFF ' + idx}</span>
+        <input type="text" id="ed-uname-${idx}" value="${u.name}" placeholder="Name" style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: #fff; font-size: 0.9rem;">
+        <input type="text" id="ed-upin-${idx}" value="${u.pin}" maxlength="4" pattern="[0-9]*" inputmode="numeric" placeholder="4-Digit PIN" style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: #fff; font-size: 0.95rem; font-weight: bold; text-align: center;">
+      </div>
+    `).join('');
+  }
+
+  function saveAllUserAccounts() {
+    const updated = [];
+    const seenPins = new Set();
+    for (let i = 0; i < tillUsers.length; i++) {
+      const nameEl = document.getElementById(`ed-uname-${i}`);
+      const pinEl = document.getElementById(`ed-upin-${i}`);
+      if (!nameEl || !pinEl) return;
+      const name = nameEl.value.trim() || tillUsers[i].name;
+      const pin = pinEl.value.trim();
+      if (!/^\d{4}$/.test(pin)) {
+        alert(`Please enter a valid 4-digit PIN for ${name}.`);
+        return;
+      }
+      if (seenPins.has(pin)) {
+        alert(`Duplicate PIN (${pin}) detected — each user must have a unique 4-digit PIN.`);
+        return;
+      }
+      seenPins.add(pin);
+      updated.push({ ...tillUsers[i], name, pin });
+    }
+    tillUsers = updated;
+    localStorage.setItem('cvg_users', JSON.stringify(tillUsers));
+    if (currentUser) {
+      currentUser = tillUsers.find(u => u.id === currentUser.id) || currentUser;
+      applyRolePermissions();
+    }
+    alert("Admin & Staff names and PINs saved to till_data.json!");
+  }
+
+  // Shop & Till Settings (Saved to localStorage & C:\CVG_Till\till_data.json)
+  const DEFAULT_SHOP_SETTINGS = {
+    shopName: "CHICKEN VILLAGE & GRILL",
+    addr1: "105 Plaistow Road",
+    addr2: "Plaistow, London E15 3ET",
+    tel: "07944114005",
+    footer: "Thank you for your order!",
+    ownerDiscountPct: 10
+  };
+
+  let shopSettings = Object.assign(
+    {},
+    DEFAULT_SHOP_SETTINGS,
+    JSON.parse(localStorage.getItem('cvg_shop_settings') || '{}')
+  );
+
+  function applyShopSettings() {
+    const rCenterEls = document.querySelectorAll('#receipt-print .r-center');
+    if (rCenterEls.length >= 5) {
+      rCenterEls[0].innerText = shopSettings.shopName;
+      rCenterEls[1].innerText = shopSettings.addr1;
+      rCenterEls[2].innerText = shopSettings.addr2;
+      rCenterEls[3].innerText = `Tel: ${shopSettings.tel}`;
+      rCenterEls[4].innerText = shopSettings.footer;
+    }
+
+    const cfdH1 = document.querySelector('#customer-view .cfd-header h1');
+    const cfdP = document.querySelector('#customer-view .cfd-header p');
+    if (cfdH1) cfdH1.innerText = shopSettings.shopName;
+    if (cfdP) cfdP.innerText = `${shopSettings.addr1}, ${shopSettings.addr2} • Tel: ${shopSettings.tel}`;
+
+    updateOwnerDiscountButton();
+    const discLabelEl = document.querySelector('#basket-discount-row span:first-child');
+    if (discLabelEl) discLabelEl.innerText = `Owner Discount (${shopSettings.ownerDiscountPct}% OFF)`;
+    const rDiscLabelEl = document.querySelector('#r-discount-row span:first-child');
+    if (rDiscLabelEl) rDiscLabelEl.innerText = `Owner Discount (${shopSettings.ownerDiscountPct}%):`;
+  }
+
+  function openSettings() {
+    if (!currentUser || currentUser.role !== 'admin') {
+      alert("Admin PIN required to open Settings.");
+      return;
+    }
+
+    document.getElementById('set-shop-name').value = shopSettings.shopName;
+    document.getElementById('set-shop-addr1').value = shopSettings.addr1;
+    document.getElementById('set-shop-addr2').value = shopSettings.addr2;
+    document.getElementById('set-shop-tel').value = shopSettings.tel;
+    document.getElementById('set-receipt-footer').value = shopSettings.footer;
+    document.getElementById('set-owner-disc').value = shopSettings.ownerDiscountPct;
+
+    const grid = document.getElementById('settings-users-grid');
+    grid.innerHTML = tillUsers.map((u, idx) => `
+      <div style="background: var(--card); border: 1px solid var(--border); padding: 9px; border-radius: 6px; display: flex; flex-direction: column; gap: 5px;">
+        <span style="font-size: 0.78rem; font-weight: bold; color: ${u.role === 'admin' ? '#ffb74d' : 'var(--green-bright)'};">${u.role === 'admin' ? 'ADMIN ACCOUNT' : 'STAFF ' + idx}</span>
+        <input type="text" id="set-uname-${idx}" value="${u.name}" placeholder="Name">
+        <input type="text" id="set-upin-${idx}" value="${u.pin}" maxlength="4" pattern="[0-9]*" inputmode="numeric" placeholder="4-Digit PIN" style="text-align:center; font-weight:bold;">
+      </div>
+    `).join('');
+
+    document.getElementById('settings-modal').style.display = 'flex';
+  }
+
+  function saveAllSettings() {
+    const updatedUsers = [];
+    const seenPins = new Set();
+    for (let i = 0; i < tillUsers.length; i++) {
+      const name = document.getElementById(`set-uname-${i}`).value.trim() || tillUsers[i].name;
+      const pin = document.getElementById(`set-upin-${i}`).value.trim();
+      if (!/^\d{4}$/.test(pin)) {
+        alert(`Please enter a valid 4-digit PIN for ${name}.`);
+        return;
+      }
+      if (seenPins.has(pin)) {
+        alert(`Duplicate PIN (${pin}) detected — each user must have a unique 4-digit PIN.`);
+        return;
+      }
+      seenPins.add(pin);
+      updatedUsers.push({ ...tillUsers[i], name, pin });
+    }
+
+    const discPct = parseInt(document.getElementById('set-owner-disc').value, 10);
+    if (isNaN(discPct) || discPct < 1 || discPct > 100) {
+      alert("Please enter a valid Owner Discount percentage between 1 and 100.");
+      return;
+    }
+
+    shopSettings = {
+      shopName: document.getElementById('set-shop-name').value.trim() || DEFAULT_SHOP_SETTINGS.shopName,
+      addr1: document.getElementById('set-shop-addr1').value.trim() || DEFAULT_SHOP_SETTINGS.addr1,
+      addr2: document.getElementById('set-shop-addr2').value.trim() || DEFAULT_SHOP_SETTINGS.addr2,
+      tel: document.getElementById('set-shop-tel').value.trim() || DEFAULT_SHOP_SETTINGS.tel,
+      footer: document.getElementById('set-receipt-footer').value.trim() || DEFAULT_SHOP_SETTINGS.footer,
+      ownerDiscountPct: discPct
+    };
+
+    tillUsers = updatedUsers;
+    localStorage.setItem('cvg_shop_settings', JSON.stringify(shopSettings));
+    localStorage.setItem('cvg_users', JSON.stringify(tillUsers));
+
+    if (currentUser) {
+      currentUser = tillUsers.find(u => u.id === currentUser.id) || currentUser;
+      applyRolePermissions();
+    }
+
+    applyShopSettings();
+    renderBasket();
+    alert("All Shop Settings, Discount %, and Staff PINs saved!");
+  }
+
+  function testPrinterAndDrawer() {
+    populateReceiptSlip({
+      order: "TEST",
+      time: new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }),
+      method: "TEST PRINT",
+      total: 0.00,
+      items: [{ qty: 1, name: "Printer & Cash Drawer Test", price: 0.00 }]
+    });
+    clearPrintModes();
+    const receiptEl = document.getElementById('receipt-print');
+    receiptEl.classList.remove('drawer-pulse');
+    window.print();
+  }
+
+  // Auto Full Screen on first user interaction
+  let autoFullScreenEnabled = true;
+  function requestFullScreenSafe() {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
+  document.addEventListener('pointerdown', () => {
+    if (autoFullScreenEnabled && !document.fullscreenElement) {
+      requestFullScreenSafe();
+    }
+  });
+
+// Exit Till Function (Saves to till_data.json & Closes Both Screens Without Downloading)
+  function exitTillApp() {
+    if (confirm("Close the till and shut down both screens? (All data is already saved to till_data.json)")) {
+      isTillOpen = false;
+      localStorage.setItem('cvg_till_open', 'false');
+      localStorage.setItem('cvg_exit_signal', Date.now().toString());
+      updateTillStatusButton();
+      broadcastBasket();
+
+      // Send cross-window close signal to the Customer Display on Monitor 2
+      try {
+        const ch = new BroadcastChannel('cvg_till_channel');
+        ch.postMessage('CLOSE_ALL');
+      } catch (e) {}
+
+      // Exit HTML5 fullscreen and show Till Closed confirmation
+      autoFullScreenEnabled = false;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:#140808;color:#fff;text-align:center;padding:20px;"><h1 style="color:#4caf50;font-size:2.4rem;">All Till Data Saved & Closed</h1><p style="font-size:1.3rem;color:#d0b8b8;">All orders, Z-Reports, menu edits, and PIN changes are safely stored in C:\\CVG_Till\\till_data.json.</p><button onclick="location.reload()" style="margin-top:12px;padding:14px 28px;font-size:1.1rem;font-weight:bold;background:#2e7d32;color:#fff;border:2px solid #4caf50;border-radius:8px;cursor:pointer;">Re-Open Till</button></div>';
+
+      // Close the till window cleanly
+      setTimeout(() => {
+        window.open('', '_self', '');
+        window.close();
+      }, 400);
+    }
+  }  // Dual-Screen Sync & Till Open/Closed State
+  let screenSync = null;
+  try { screenSync = new BroadcastChannel('cvg_dual_screen'); } catch (e) {}
+  let isTillOpen = localStorage.getItem('cvg_till_open') !== 'false';
+  let changeBannerTimer = null;
+  let cfdResetTimer = null;
+
+  function updateTillStatusButton() {
+    const btn = document.getElementById('till-status-btn');
+    if (isTillOpen) {
+      btn.innerText = 'Till: OPEN';
+      btn.className = 'btn-status-open';
+    } else {
+      btn.innerText = 'Till: CLOSED';
+      btn.className = 'btn-status-closed';
+    }
+  }
+
+  function toggleTillOpenStatus() {
+    isTillOpen = !isTillOpen;
+    localStorage.setItem('cvg_till_open', isTillOpen.toString());
+    updateTillStatusButton();
+    broadcastBasket();
+  }
+
+  function broadcastBasket(paidInfo = null) {
+    const { subtotal, discount, total } = getOrderTotals();
+    const payload = { type: 'UPDATE', basket, subtotal, discount, total, orderCounter, paidInfo, isTillOpen, ts: Date.now() };
+    if (screenSync) screenSync.postMessage(payload);
+    localStorage.setItem('cvg_live_cfd', JSON.stringify(payload));
+  }
+
+  if (screenSync) {
+    screenSync.onmessage = (event) => {
+      if (event.data.type === 'UPDATE') updateCustomerDisplay(event.data);
+      else if (event.data.type === 'REQUEST_SYNC') broadcastBasket();
+    };
+  }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'cvg_live_cfd' && e.newValue) {
+      try { updateCustomerDisplay(JSON.parse(e.newValue)); } catch (err) {}
+    }
+  });
+
+  function enableCustomerMode() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('customer-view').style.display = 'flex';
+    requestFullScreenSafe();
+    startCfdSlideshow();
+    const saved = localStorage.getItem('cvg_live_cfd');
+    if (saved) { try { updateCustomerDisplay(JSON.parse(saved)); } catch (e) {} }
+    else { updateCustomerDisplay({ basket: [], total: 0, orderCounter, paidInfo: null, isTillOpen }); }
+    if (screenSync) screenSync.postMessage({ type: 'REQUEST_SYNC' });
+  }
+
+  function disableCustomerMode() {
+    document.getElementById('customer-view').style.display = 'none';
+    autoFullScreenEnabled = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  function checkAutoCustomerMode() {
+    const isCustomerFile = window.location.pathname.toLowerCase().includes('customer');
+    const params = new URLSearchParams(window.location.search);
+    if (isCustomerFile || params.get('customer') === '1') {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('customer-view').style.display = 'flex';
+      requestFullScreenSafe();
+      startCfdSlideshow();
+      const saved = localStorage.getItem('cvg_live_cfd');
+      if (saved) { try { updateCustomerDisplay(JSON.parse(saved)); } catch (e) {} }
+      else { updateCustomerDisplay({ basket: [], total: 0, orderCounter, paidInfo: null, isTillOpen }); }
+      if (screenSync) screenSync.postMessage({ type: 'REQUEST_SYNC' });
+    }
+  }
+
+  async function openSecondScreenWindow() {
+    const baseFolder = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
+    const customerUrl = baseFolder + 'customer.html';
+    let targetLeft = window.screen.availWidth || 1920;
+    let targetTop = 0;
+    let targetWidth = window.screen.availWidth || 1280;
+    let targetHeight = window.screen.availHeight || 800;
+
+    try {
+      if ('getScreenDetails' in window) {
+        const screenDetails = await window.getScreenDetails();
+        const otherScreens = screenDetails.screens.filter(s => s !== screenDetails.currentScreen);
+        if (otherScreens.length > 0) {
+          const rightScreen = otherScreens.reduce((prev, curr) => (curr.availLeft > prev.availLeft ? curr : prev));
+          targetLeft = rightScreen.availLeft;
+          targetTop = rightScreen.availTop;
+          targetWidth = rightScreen.availWidth;
+          targetHeight = rightScreen.availHeight;
+        }
+      }
+    } catch (e) {}
+
+    const win = window.open(
+      customerUrl,
+      'CVG_Customer_Screen',
+      `popup=yes,left=${targetLeft},top=${targetTop},width=${targetWidth},height=${targetHeight}`
+    );
+
+    if (win) {
+      try {
+        win.moveTo(targetLeft, targetTop);
+        win.resizeTo(targetWidth, targetHeight);
+      } catch (e) {}
+    } else {
+      enableCustomerMode();
+    }
+  }
+
+  function updateCustomerDisplay(data) {
+    const openState = data.isTillOpen !== undefined ? data.isTillOpen : isTillOpen;
+    const closedScreen = document.getElementById('cfd-closed-screen');
+    const openBody = document.getElementById('cfd-open-body');
+    const orderBadge = document.getElementById('cfd-order-num');
+
+    if (!openState) {
+      cfdShowingConfirmation = false;
+      closedScreen.style.display = 'flex';
+      openBody.style.display = 'none';
+      orderBadge.innerText = 'CLOSED';
+      renderCfdSlideshow();
+      return;
+    }
+
+    closedScreen.style.display = 'none';
+    openBody.style.display = 'flex';
+    orderBadge.innerText = `Order #${data.orderCounter}`;
+
+    const cfdItems = document.getElementById('cfd-items');
+    const cfdTotal = document.getElementById('cfd-total');
+    const cfdCount = document.getElementById('cfd-item-count');
+    const statusPanel = document.getElementById('cfd-status-panel');
+
+    if (data.paidInfo) {
+      cfdShowingConfirmation = true;
+      const changeLine = data.paidInfo.change > 0
+        ? `<div style="font-size: 2.2rem; color: var(--green-bright); margin-top: 14px; font-weight: bold;">Change Due: £${data.paidInfo.change.toFixed(2)}</div>`
+        : '';
+      cfdItems.innerHTML = `
+        <div style="text-align:center; margin-top: 60px;">
+          <div style="font-size: 3rem; color: var(--green-bright); font-weight: bold;">PAYMENT RECEIVED</div>
+          <div style="font-size: 1.6rem; margin-top: 10px;">Paid £${data.paidInfo.total.toFixed(2)} by ${data.paidInfo.method}</div>
+          ${changeLine}
+        </div>
+      `;
+      cfdTotal.innerText = "PAID";
+      cfdCount.innerText = `Order #${data.paidInfo.order}`;
+      statusPanel.innerHTML = `
+        <div class="cfd-slide-content">
+          <div class="cfd-badge" style="background: var(--green);">ORDER CONFIRMED</div>
+          <h2>THANK YOU!</h2>
+          <p style="font-size: 1.7rem; color: #fff; margin: 14px 0;">Your Order Number is <strong style="color:var(--green-bright); font-size:2.1rem;">#${data.paidInfo.order}</strong></p>
+          <p style="font-size: 1.3rem; color: var(--muted);">Your food is being freshly prepared now.</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (cfdShowingConfirmation) {
+      cfdShowingConfirmation = false;
+      renderCfdSlideshow();
+    }
+
+    const totalQty = data.basket.reduce((sum, i) => sum + i.qty, 0);
+    cfdCount.innerText = `${totalQty} ${totalQty === 1 ? 'item' : 'items'}`;
+    cfdTotal.innerText = `£${data.total.toFixed(2)}`;
+
+    if (data.basket.length === 0) {
+      cfdItems.innerHTML = `
+        <div style="text-align:center; color: var(--muted); margin-top: 80px; font-size: 1.5rem;">
+          Welcome! Your items will appear here.
+        </div>
+      `;
+    } else {
+      cfdItems.innerHTML = '';
+      data.basket.forEach(item => {
+        cfdItems.innerHTML += `
+          <div class="cfd-item-row">
+            <span><strong>${item.qty}x</strong> ${item.name}</span>
+            <span style="color: var(--green-bright); font-weight: bold;">£${(item.price * item.qty).toFixed(2)}</span>
+          </div>
+        `;
+      });
+    }
+  }
+
+  // Till Logic & Auto-Migration for Wraps Tab + Deal Pop-Ups
+  function loadAndUpgradeMenu() {
+    let saved = JSON.parse(localStorage.getItem('cvg_menu'));
+    if (!saved) return JSON.parse(JSON.stringify(DEFAULT_MENU));
+
+    if (saved["Special Deals & Wraps"] && !saved["Wraps"]) {
+      const wrapItems = [];
+      const remainingDeals = [];
+      saved["Special Deals & Wraps"].forEach(item => {
+        if ((item.name || '').toLowerCase().includes('wrap')) {
+          wrapItems.push(item);
+        } else {
+          remainingDeals.push(item);
+        }
+      });
+      const rebuilt = {};
+      Object.keys(saved).forEach(k => {
+        if (k === "Special Deals & Wraps") {
+          rebuilt["Special Deals"] = remainingDeals;
+          rebuilt["Wraps"] = wrapItems.length > 0 ? wrapItems : JSON.parse(JSON.stringify(DEFAULT_MENU["Wraps"]));
+        } else {
+          rebuilt[k] = saved[k];
+        }
+      });
+      saved = rebuilt;
+      localStorage.setItem('cvg_menu', JSON.stringify(saved));
+    }
+
+    Object.keys(saved).forEach(cat => {
+      saved[cat].forEach(item => {
+        const lower = (item.name || '').toLowerCase();
+        if (lower.includes('any 3 meals')) item.dealType = '3_MEALS';
+        if (lower.includes('any 3 burgers')) item.dealType = '3_BURGERS';
+      });
+    });
+
+    return saved;
+  }
+
+  let MENU = loadAndUpgradeMenu();
+  let currentCategory = Object.keys(MENU)[0];
+  let basket = [];
+  let ownerDiscountActive = false;
+  let heldOrders = JSON.parse(localStorage.getItem('cvg_held_orders') || '[]');
+  let salesHistory = JSON.parse(localStorage.getItem('cvg_sales') || '[]');
+  let orderCounter = parseInt(localStorage.getItem('cvg_order_num') || '101');
+
+  function init() {
+    document.getElementById('order-number').innerText = `Order #${orderCounter}`;
+    updateTillStatusButton();
+    updateRecallButton();
+    applyShopSettings();
+    renderCategories();
+    renderItems();
+    renderBasket();
+    checkAutoCustomerMode();
+    requestFullScreenSafe();
+  }
+
+  function renderCategories() {
+    const container = document.getElementById('category-tabs');
+    container.innerHTML = '';
+    Object.keys(MENU).forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className = `cat-btn ${cat === currentCategory ? 'active' : ''}`;
+      btn.innerText = cat;
+      btn.onclick = () => { currentCategory = cat; renderCategories(); renderItems(); };
+      container.appendChild(btn);
+    });
+  }
+
+  function renderItems() {
+    const grid = document.getElementById('items-grid');
+    grid.innerHTML = '';
+    (MENU[currentCategory] || []).forEach(item => {
+      const lower = (item.name || '').toLowerCase();
+      const detectedDeal = item.dealType || (lower.includes('any 3 meals') ? '3_MEALS' : (lower.includes('any 3 burgers') ? '3_BURGERS' : null));
+      const btn = document.createElement('button');
+      btn.className = `item-btn ${detectedDeal ? 'deal-popup-btn' : ''}`;
+      btn.innerHTML = `
+        <div>
+          <div class="item-name">${item.name}</div>
+          ${item.sub ? `<div class="item-sub">${item.sub}</div>` : ''}
+        </div>
+        <div class="item-price">£${item.price.toFixed(2)}</div>
+      `;
+      btn.onclick = () => {
+        if (detectedDeal && DEAL_CONFIGS[detectedDeal]) {
+          openDealPickerModal(detectedDeal, item);
+        } else {
+          addToBasket(item);
+        }
+      };
+      grid.appendChild(btn);
+    });
+  }
+
+  // Deal Picker Pop-Up Logic (Any 3 Meals for £12 & Any 3 Burgers for £10)
+  function openDealPickerModal(dealKey, baseItem) {
+    activeDealKey = dealKey;
+    activeDealBaseItem = baseItem;
+    activeDealSelections = [];
+
+    const cfg = DEAL_CONFIGS[dealKey];
+    document.getElementById('deal-modal-title').innerText = `${baseItem.name} (£${baseItem.price.toFixed(2)})`;
+    document.getElementById('deal-modal-sub').innerText = cfg.subtitle;
+    renderDealPickerUI();
+    document.getElementById('deal-picker-modal').style.display = 'flex';
+  }
+
+  function renderDealPickerUI() {
+    const cfg = DEAL_CONFIGS[activeDealKey];
+    if (!cfg) return;
+
+    document.getElementById('deal-selected-count').innerText = `Selected: ${activeDealSelections.length} / ${cfg.requiredCount}`;
+
+    const optGrid = document.getElementById('deal-options-grid');
+    optGrid.innerHTML = '';
+    cfg.options.forEach(opt => {
+      const chosenCount = activeDealSelections.filter(s => s === opt.short).length;
+      const btn = document.createElement('button');
+      btn.className = `deal-opt-btn ${chosenCount > 0 ? 'selected' : ''}`;
+      btn.innerHTML = `
+        <div>
+          <div style="font-weight:bold; font-size:0.96rem;">${opt.short}</div>
+          <div style="font-size:0.78rem; color:var(--muted); margin-top:2px;">${opt.desc}</div>
+        </div>
+        <span class="deal-count-badge">${chosenCount > 0 ? chosenCount + 'x' : '+'}</span>
+      `;
+      btn.onclick = () => toggleDealChoice(opt.short);
+      optGrid.appendChild(btn);
+    });
+
+    const pillsBox = document.getElementById('deal-selected-pills');
+    pillsBox.innerHTML = '';
+    if (activeDealSelections.length === 0) {
+      pillsBox.innerHTML = '<span style="color:var(--muted); font-size:0.86rem;">No items selected yet — tap 3 choices above.</span>';
+    } else {
+      activeDealSelections.forEach((choice, idx) => {
+        const pill = document.createElement('span');
+        pill.className = 'deal-pill';
+        pill.innerText = `${idx + 1}. ${choice} ✕`;
+        pill.onclick = () => {
+          activeDealSelections.splice(idx, 1);
+          renderDealPickerUI();
+        };
+        pillsBox.appendChild(pill);
+      });
+    }
+  }
+
+  function toggleDealChoice(shortName) {
+    const cfg = DEAL_CONFIGS[activeDealKey];
+    if (!cfg) return;
+    if (activeDealSelections.length >= cfg.requiredCount) {
+      alert(`You have already picked ${cfg.requiredCount} items. Tap a selected tag to remove one, or click '+ ADD DEAL TO ORDER'.`);
+      return;
+    }
+    activeDealSelections.push(shortName);
+    renderDealPickerUI();
+  }
+
+  function clearDealSelection() {
+    activeDealSelections = [];
+    renderDealPickerUI();
+  }
+
+  function confirmDealSelection() {
+    const cfg = DEAL_CONFIGS[activeDealKey];
+    if (!cfg) return;
+    if (activeDealSelections.length < cfg.requiredCount) {
+      alert(`Please select ${cfg.requiredCount} items for this deal (${activeDealSelections.length} of ${cfg.requiredCount} chosen).`);
+      return;
+    }
+
+    const summaryList = activeDealSelections.join(', ');
+    const customDealItem = {
+      id: Date.now(),
+      name: `${activeDealBaseItem.name} (${summaryList})`,
+      sub: cfg.subtitle,
+      price: activeDealBaseItem.price,
+      dealKey: activeDealKey,
+      dealChoices: [...activeDealSelections]
+    };
+
+    addToBasket(customDealItem);
+    closeModal('deal-picker-modal');
+  }
+
+  function hideChangeBannerNow() {
+    if (changeBannerTimer) clearTimeout(changeBannerTimer);
+    document.getElementById('till-change-banner').style.display = 'none';
+  }
+
+  function showTillChangeBanner(change, tendered, total) {
+    if (changeBannerTimer) clearTimeout(changeBannerTimer);
+    const banner = document.getElementById('till-change-banner');
+    document.getElementById('till-change-amt').innerText = `£${change.toFixed(2)}`;
+    document.getElementById('till-change-sub').innerText = `Cash Tendered: £${tendered.toFixed(2)} • Total: £${total.toFixed(2)}`;
+    banner.style.display = 'block';
+    changeBannerTimer = setTimeout(() => {
+      banner.style.display = 'none';
+    }, 7000);
+  }
+
+  function addToBasket(item) {
+    hideChangeBannerNow();
+    if (!isTillOpen) {
+      isTillOpen = true;
+      localStorage.setItem('cvg_till_open', 'true');
+      updateTillStatusButton();
+    }
+    const existing = basket.find(i => i.id === item.id && i.name === item.name);
+    if (existing) existing.qty += 1;
+    else basket.push({ ...item, qty: 1 });
+    renderBasket();
+  }
+
+  function changeQty(id, delta) {
+    const idx = basket.findIndex(i => i.id === id);
+    if (idx > -1) {
+      basket[idx].qty += delta;
+      if (basket[idx].qty <= 0) basket.splice(idx, 1);
+    }
+    renderBasket();
+  }
+
+  // Owner Discount & Basket Totals (Rate controlled via Admin Settings)
+  function getOrderTotals() {
+    const subtotal = basket.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    const rate = (shopSettings.ownerDiscountPct || 10) / 100;
+    const discount = ownerDiscountActive ? Math.round(subtotal * rate * 100) / 100 : 0;
+    const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+    return { subtotal, discount, total };
+  }
+
+  function updateOwnerDiscountButton() {
+    const btn = document.getElementById('owner-disc-btn');
+    if (!btn) return;
+    const pct = shopSettings.ownerDiscountPct || 10;
+    if (ownerDiscountActive) {
+      btn.innerText = `${pct}% ON ✓`;
+      btn.classList.add('owner-disc-active');
+    } else {
+      btn.innerText = `Owner ${pct}%`;
+      btn.classList.remove('owner-disc-active');
+    }
+  }
+
+  function toggleOwnerDiscount() {
+    const pct = shopSettings.ownerDiscountPct || 10;
+    if (!ownerDiscountActive) {
+      if (!currentUser || currentUser.role !== 'admin') {
+        const adminUser = tillUsers.find(u => u.role === 'admin') || tillUsers[0];
+        const entered = prompt(`Owner Discount (${pct}% OFF) — Enter Admin PIN:`);
+        if (entered === null) return;
+        if (entered.trim() !== adminUser.pin) {
+          alert("Incorrect Admin PIN — Owner Discount not applied.");
+          return;
+        }
+      }
+      ownerDiscountActive = true;
+    } else {
+      ownerDiscountActive = false;
+    }
+    updateOwnerDiscountButton();
+    renderBasket();
+  }
+
+  function clearBasket(skipBroadcast = false) {
+    basket = [];
+    ownerDiscountActive = false;
+    updateOwnerDiscountButton();
+    renderBasket(skipBroadcast);
+  }
+
+  function renderBasket(skipBroadcast = false) {
+    const container = document.getElementById('basket-items');
+    container.innerHTML = '';
+
+    basket.forEach(item => {
+      const lineTotal = item.price * item.qty;
+      const row = document.createElement('div');
+      row.className = 'basket-row';
+      row.innerHTML = `
+        <div class="basket-info">
+          <div>${item.name}</div>
+          <div>£${item.price.toFixed(2)} each — £${lineTotal.toFixed(2)}</div>
+        </div>
+        <div class="qty-controls">
+          <button class="qty-btn" onclick="changeQty(${item.id}, -1)">-</button>
+          <span style="font-weight:bold; min-width:20px; text-align:center;">${item.qty}</span>
+          <button class="qty-btn plus" onclick="changeQty(${item.id}, 1)">+</button>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+
+    const { discount, total } = getOrderTotals();
+    const discRow = document.getElementById('basket-discount-row');
+    if (discRow) {
+      if (ownerDiscountActive && discount > 0) {
+        const discLabelEl = discRow.querySelector('span:first-child');
+        if (discLabelEl) discLabelEl.innerText = `Owner Discount (${shopSettings.ownerDiscountPct || 10}% OFF)`;
+        discRow.style.display = 'flex';
+        document.getElementById('basket-discount-amt').innerText = `-£${discount.toFixed(2)}`;
+      } else {
+        discRow.style.display = 'none';
+      }
+    }
+
+    document.getElementById('basket-total').innerText = `£${total.toFixed(2)}`;
+    if (!skipBroadcast) broadcastBasket();
+  }
+
+  // Custom Price / Open Item Keypad
+  let customPriceStr = "";
+
+  function openCustomItemModal() {
+    customPriceStr = "";
+    document.getElementById('custom-item-name').value = "";
+    document.getElementById('custom-price-display').innerText = "£0.00";
+    document.getElementById('custom-item-modal').style.display = 'flex';
+  }
+
+  function pressCustomKey(ch) {
+    if (ch === '.' && customPriceStr.includes('.')) return;
+    if (customPriceStr.includes('.') && customPriceStr.split('.')[1].length >= 2) return;
+    if (customPriceStr === "0" && ch !== '.') customPriceStr = ch;
+    else customPriceStr += ch;
+    const val = parseFloat(customPriceStr) || 0;
+    document.getElementById('custom-price-display').innerText = `£${val.toFixed(2)}`;
+  }
+
+  function clearCustomPrice() {
+    customPriceStr = "";
+    document.getElementById('custom-price-display').innerText = "£0.00";
+  }
+
+  function addCustomItemToBasket() {
+    const price = parseFloat(customPriceStr);
+    if (isNaN(price) || price <= 0) {
+      alert("Please enter a valid price greater than £0.00.");
+      return;
+    }
+    const rawName = document.getElementById('custom-item-name').value.trim();
+    const name = rawName ? `${rawName} (Custom)` : `Custom Item`;
+    addToBasket({ id: Date.now(), name, sub: "Manual Entry", price });
+    closeModal('custom-item-modal');
+  }
+
+  // Hold / Recall Order
+  function updateRecallButton() {
+    const btn = document.getElementById('recall-btn');
+    btn.innerText = `Recall (${heldOrders.length})`;
+    if (heldOrders.length > 0) btn.classList.add('recall-active');
+    else btn.classList.remove('recall-active');
+  }
+
+  function holdCurrentOrder() {
+    if (basket.length === 0) return;
+    const { total } = getOrderTotals();
+    const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    heldOrders.push({
+      id: Date.now(),
+      time,
+      total,
+      ownerDiscount: ownerDiscountActive,
+      items: JSON.parse(JSON.stringify(basket))
+    });
+    localStorage.setItem('cvg_held_orders', JSON.stringify(heldOrders));
+    updateRecallButton();
+    clearBasket();
+  }
+
+  function openHeldOrdersModal() {
+    const list = document.getElementById('held-orders-list');
+    list.innerHTML = '';
+    if (heldOrders.length === 0) {
+      list.innerHTML = '<p style="color:var(--muted); text-align:center; padding:20px 0;">No orders currently on hold.</p>';
+    } else {
+      const pct = shopSettings.ownerDiscountPct || 10;
+      heldOrders.forEach((order, idx) => {
+        const summary = order.items.map(i => `${i.qty}x ${i.name}`).join(', ');
+        list.innerHTML += `
+          <div class="held-order-card">
+            <div style="flex:1;">
+              <strong>Parked at ${order.time} — £${order.total.toFixed(2)}${order.ownerDiscount ? ` (${pct}% Owner Disc.)` : ''}</strong>
+              <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">${summary}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button style="background:var(--green);" onclick="recallHeldOrder(${idx})">Recall</button>
+              <button style="background:var(--red);" onclick="deleteHeldOrder(${idx})">Delete</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+    document.getElementById('held-modal').style.display = 'flex';
+  }
+
+  function recallHeldOrder(idx) {
+    if (basket.length > 0) {
+      if (!confirm("Replace the current items in your basket with this recalled order?")) return;
+    }
+    const order = heldOrders[idx];
+    if (!order) return;
+    basket = JSON.parse(JSON.stringify(order.items));
+    ownerDiscountActive = !!order.ownerDiscount;
+    updateOwnerDiscountButton();
+    heldOrders.splice(idx, 1);
+    localStorage.setItem('cvg_held_orders', JSON.stringify(heldOrders));
+    updateRecallButton();
+    renderBasket();
+    closeModal('held-modal');
+  }
+
+  function deleteHeldOrder(idx) {
+    heldOrders.splice(idx, 1);
+    localStorage.setItem('cvg_held_orders', JSON.stringify(heldOrders));
+    updateRecallButton();
+    openHeldOrdersModal();
+  }
+
+  // Cash Keypad
+  let cashInputStr = "";
+
+  function openCashKeypad() {
+    if (basket.length === 0) return;
+    const { total } = getOrderTotals();
+    cashInputStr = "";
+    document.getElementById('kp-total').innerText = `£${total.toFixed(2)}`;
+    updateKeypadDisplay();
+    document.getElementById('cash-modal').style.display = 'flex';
+  }
+
+  function setQuickCash(amount) { cashInputStr = amount.toFixed(2); updateKeypadDisplay(); }
+  function setExactCash() {
+    const { total } = getOrderTotals();
+    cashInputStr = total.toFixed(2);
+    updateKeypadDisplay();
+  }
+
+  function pressKey(ch) {
+    if (ch === '.' && cashInputStr.includes('.')) return;
+    if (cashInputStr.includes('.') && cashInputStr.split('.')[1].length >= 2) return;
+    if (cashInputStr === "0" && ch !== '.') cashInputStr = ch;
+    else cashInputStr += ch;
+    updateKeypadDisplay();
+  }
+
+  function clearCashInput() { cashInputStr = ""; updateKeypadDisplay(); }
+
+  function updateKeypadDisplay() {
+    const { total } = getOrderTotals();
+    const tendered = parseFloat(cashInputStr) || 0;
+    const change = Math.max(0, tendered - total);
+    document.getElementById('kp-tendered').innerText = `£${tendered.toFixed(2)}`;
+    document.getElementById('kp-change').innerText = `£${change.toFixed(2)}`;
+  }
+
+  function confirmCashPayment() {
+    const { total } = getOrderTotals();
+    let tendered = parseFloat(cashInputStr);
+    if (isNaN(tendered) || tendered === 0) tendered = total;
+    if (tendered < total) {
+      alert(`Cash tendered (£${tendered.toFixed(2)}) is less than the order total (£${total.toFixed(2)}).`);
+      return;
+    }
+    const change = tendered - total;
+    closeModal('cash-modal');
+    checkout('CASH', { tendered, change });
+  }
+
+  // Format Any Sale Object onto the 80mm Receipt Slip
+  function populateReceiptSlip(sale) {
+    document.getElementById('r-order').innerText = `Order #${sale.order}`;
+    document.getElementById('r-date').innerText = sale.time;
+    document.getElementById('r-total').innerText = `£${sale.total.toFixed(2)}`;
+    document.getElementById('r-method').innerText = sale.method;
+
+    const subRow = document.getElementById('r-subtotal-row');
+    const discRow = document.getElementById('r-discount-row');
+    if (sale.discount && sale.discount > 0 && subRow && discRow) {
+      const rDiscLabel = discRow.querySelector('span:first-child');
+      if (rDiscLabel) rDiscLabel.innerText = `Owner Discount (${shopSettings.ownerDiscountPct || 10}%):`;
+      subRow.style.display = 'flex';
+      discRow.style.display = 'flex';
+      document.getElementById('r-subtotal').innerText = `£${(sale.subtotal || (sale.total + sale.discount)).toFixed(2)}`;
+      document.getElementById('r-discount').innerText = `-£${sale.discount.toFixed(2)}`;
+    } else if (subRow && discRow) {
+      subRow.style.display = 'none';
+      discRow.style.display = 'none';
+    }
+
+    const cashBox = document.getElementById('r-cash-details');
+    if (sale.cashDetails && sale.method === 'CASH') {
+      cashBox.style.display = 'block';
+      document.getElementById('r-tendered').innerText = `£${sale.cashDetails.tendered.toFixed(2)}`;
+      document.getElementById('r-change').innerText = `£${sale.cashDetails.change.toFixed(2)}`;
+    } else {
+      cashBox.style.display = 'none';
+    }
+
+    const rItems = document.getElementById('r-items');
+    rItems.innerHTML = '';
+    (sale.items || []).forEach(item => {
+      rItems.innerHTML += `<div class="r-row"><span>${item.qty}x ${item.name}</span><span>£${(item.price * item.qty).toFixed(2)}</span></div>`;
+    });
+  }
+
+  // Silent 1mm Cash Drawer Kick Pulse (No Paper Receipt Printed)
+  function triggerDrawerPulse() {
+    clearPrintModes();
+    const receiptEl = document.getElementById('receipt-print');
+    receiptEl.classList.add('drawer-pulse');
+    window.print();
+    setTimeout(() => receiptEl.classList.remove('drawer-pulse'), 500);
+  }
+
+  // Checkout
+  function checkout(method, cashDetails = null) {
+    if (basket.length === 0) return;
+
+    const { subtotal, discount, total } = getOrderTotals();
+    const nowObj = new Date();
+    const now = nowObj.toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+    const saleHour = nowObj.getHours();
+    const completedOrder = orderCounter;
+
+    const saleRecord = {
+      order: completedOrder,
+      time: now,
+      hour: saleHour,
+      method,
+      subtotal,
+      discount,
+      total,
+      cashDetails: cashDetails ? { tendered: cashDetails.tendered, change: cashDetails.change } : null,
+      items: JSON.parse(JSON.stringify(basket))
+    };
+
+    populateReceiptSlip(saleRecord);
+
+    if (cashDetails) {
+      showTillChangeBanner(cashDetails.change, cashDetails.tendered, total);
+    } else {
+      hideChangeBannerNow();
+    }
+
+    salesHistory.push(saleRecord);
+    localStorage.setItem('cvg_sales', JSON.stringify(salesHistory));
+
+    orderCounter++;
+    localStorage.setItem('cvg_order_num', orderCounter.toString());
+    document.getElementById('order-number').innerText = `Order #${orderCounter}`;
+
+    if (cfdResetTimer) clearTimeout(cfdResetTimer);
+    broadcastBasket({
+      order: completedOrder,
+      total,
+      method,
+      change: cashDetails ? cashDetails.change : 0
+    });
+    cfdResetTimer = setTimeout(() => broadcastBasket(), 7000);
+
+    triggerDrawerPulse();
+    clearBasket(true);
+  }
+
+  function clearPrintModes() {
+    document.body.classList.remove('printing-zreport');
+    document.body.classList.remove('printing-hourly');
+  }
+
+  function reprintLastReceipt() {
+    if (salesHistory.length > 0) {
+      populateReceiptSlip(salesHistory[salesHistory.length - 1]);
+    }
+    clearPrintModes();
+    const receiptEl = document.getElementById('receipt-print');
+    receiptEl.classList.remove('drawer-pulse');
+    window.print();
+  }
+
+  // Order History & Reprint Any Past Receipt
+  function openOrderHistoryModal() {
+    closeModal('report-modal');
+    const list = document.getElementById('history-orders-list');
+    list.innerHTML = '';
+
+    if (salesHistory.length === 0) {
+      list.innerHTML = '<p style="color:var(--muted); text-align:center; padding:25px 0;">No completed orders recorded yet today.</p>';
+    } else {
+      for (let i = salesHistory.length - 1; i >= 0; i--) {
+        const sale = salesHistory[i];
+        const itemsSummary = (sale.items || []).map(it => `${it.qty}x ${it.name}`).join(', ');
+        const pillClass = sale.method === 'CARD' ? 'pay-pill card' : 'pay-pill';
+        list.innerHTML += `
+          <div class="held-order-card">
+            <div style="flex:1;">
+              <strong>Order #${sale.order}</strong> <span class="${pillClass}">${sale.method}</span>
+              <span style="color:var(--muted); font-size:0.85rem; margin-left:8px;">${sale.time}</span>
+              <span style="color:var(--green-bright); font-weight:bold; margin-left:8px;">£${sale.total.toFixed(2)}</span>
+              <div style="font-size:0.85rem; color:var(--muted); margin-top:4px;">${itemsSummary}</div>
+            </div>
+            <button style="background:var(--green);" onclick="reprintPastOrder(${i})">Reprint</button>
+          </div>
+        `;
+      }
+    }
+    document.getElementById('history-modal').style.display = 'flex';
+  }
+
+  function backToReportModal() {
+    closeModal('history-modal');
+    openReport();
+  }
+
+  function reprintPastOrder(index) {
+    const sale = salesHistory[index];
+    if (!sale) return;
+    populateReceiptSlip(sale);
+    clearPrintModes();
+    const receiptEl = document.getElementById('receipt-print');
+    receiptEl.classList.remove('drawer-pulse');
+    window.print();
+  }
+  // Menu & PIN Editor
+  let editingTarget = null;
+
+  function openEditor() {
+    if (!currentUser || currentUser.role !== 'admin') {
+      alert("Admin PIN required to edit menu or staff accounts.");
+      return;
+    }
+    renderUserAccountsEditor();
+    const catSelect = document.getElementById('ed-cat');
+    catSelect.innerHTML = '';
+    Object.keys(MENU).forEach(cat => { catSelect.innerHTML += `<option value="${cat}">${cat}</option>`; });
+    cancelEditItem();
+    catSelect.value = currentCategory;
+    renderEditorList();
+    document.getElementById('editor-modal').style.display = 'flex';
+  }
+
+  function closeEditor() {
+    cancelEditItem();
+    closeModal('editor-modal');
+  }
+
+  function renderEditorList() {
+    const list = document.getElementById('editor-list');
+    list.innerHTML = '';
+    Object.keys(MENU).forEach(cat => {
+      MENU[cat].forEach((item, index) => {
+        const isBeingEdited = editingTarget && editingTarget.cat === cat && editingTarget.index === index;
+        list.innerHTML += `
+          <div class="editor-item ${isBeingEdited ? 'editing-highlight' : ''}">
+            <span>
+              <strong>[${cat}]</strong> ${item.name} — £${item.price.toFixed(2)}
+              ${item.sub ? `<br><small style="color:var(--muted);">${item.sub}</small>` : ''}
+            </span>
+            <div class="editor-item-btns">
+              <button class="edit-btn" onclick="startEditMenuItem('${cat}', ${index})">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('${cat}', ${index})">Delete</button>
+            </div>
+          </div>
+        `;
+      });
+    });
+  }
+
+  function startEditMenuItem(cat, index) {
+    const item = MENU[cat][index];
+    if (!item) return;
+    editingTarget = { cat, index };
+
+    document.getElementById('ed-cat').value = cat;
+    document.getElementById('ed-name').value = item.name;
+    document.getElementById('ed-sub').value = item.sub || '';
+    document.getElementById('ed-price').value = item.price.toFixed(2);
+
+    document.getElementById('editor-heading').innerText = `Editing: ${item.name}`;
+    document.getElementById('ed-save-btn').innerText = 'Save Changes';
+    document.getElementById('ed-cancel-btn').style.display = 'inline-block';
+    renderEditorList();
+  }
+
+  function cancelEditItem() {
+    editingTarget = null;
+    document.getElementById('ed-name').value = '';
+    document.getElementById('ed-sub').value = '';
+    document.getElementById('ed-price').value = '';
+    document.getElementById('editor-heading').innerText = 'Menu, Price & PIN Editor';
+    document.getElementById('ed-save-btn').innerText = '+ Add Item to Menu';
+    document.getElementById('ed-cancel-btn').style.display = 'none';
+    renderEditorList();
+  }
+
+  function saveMenuItem() {
+    const newCat = document.getElementById('ed-cat').value;
+    const name = document.getElementById('ed-name').value.trim();
+    const sub = document.getElementById('ed-sub').value.trim();
+    const price = parseFloat(document.getElementById('ed-price').value);
+    if (!name || isNaN(price)) return alert("Please enter both an item name and a valid price.");
+
+    if (editingTarget) {
+      const oldItem = MENU[editingTarget.cat][editingTarget.index];
+      const updatedItem = { id: oldItem.id, name, sub, price, dealType: oldItem.dealType };
+
+      if (editingTarget.cat === newCat) {
+        MENU[newCat][editingTarget.index] = updatedItem;
+      } else {
+        MENU[editingTarget.cat].splice(editingTarget.index, 1);
+        MENU[newCat].push(updatedItem);
+      }
+      localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+      cancelEditItem();
+    } else {
+      MENU[newCat].push({ id: Date.now(), name, sub, price });
+      localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+      document.getElementById('ed-name').value = '';
+      document.getElementById('ed-sub').value = '';
+      document.getElementById('ed-price').value = '';
+      renderEditorList();
+    }
+
+    renderCategories();
+    renderItems();
+  }
+
+  function deleteMenuItem(cat, index) {
+    if (editingTarget && editingTarget.cat === cat && editingTarget.index === index) {
+      cancelEditItem();
+    }
+    MENU[cat].splice(index, 1);
+    localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+    renderEditorList();
+    renderItems();
+  }
+
+  function resetDefaultMenu() {
+    if (confirm("Restore all original Chicken Village & Grill menu items and prices?")) {
+      MENU = JSON.parse(JSON.stringify(DEFAULT_MENU));
+      localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+      currentCategory = Object.keys(MENU)[0];
+      cancelEditItem();
+      renderCategories();
+      renderItems();
+    }
+  }
+
+  function downloadUpdatedEPOS() {
+    const wasEditorOpen = document.getElementById('editor-modal').style.display;
+    const wasSettingsOpen = document.getElementById('settings-modal').style.display;
+    document.getElementById('editor-modal').style.display = 'none';
+    document.getElementById('settings-modal').style.display = 'none';
+    document.getElementById('report-modal').style.display = 'none';
+    document.getElementById('history-modal').style.display = 'none';
+    document.getElementById('deal-picker-modal').style.display = 'none';
+    document.getElementById('cash-modal').style.display = 'none';
+    document.getElementById('custom-item-modal').style.display = 'none';
+    document.getElementById('held-modal').style.display = 'none';
+    document.getElementById('customer-view').style.display = 'none';
+    document.getElementById('till-change-banner').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+
+    let fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('editor-modal').style.display = wasEditorOpen;
+    document.getElementById('settings-modal').style.display = wasSettingsOpen;
+
+    // Bake updated Admin PIN into downloaded backup file
+    const adminUser = tillUsers.find(u => u.role === 'admin') || tillUsers[0];
+    const adminPin = adminUser ? adminUser.pin : '2002';
+    const pinStart = '/*__PIN_DATA_START__*/';
+    const pinEnd = '/*__PIN_DATA_END__*/';
+    const pStartIdx = fullHtml.indexOf(pinStart);
+    const pEndIdx = fullHtml.indexOf(pinEnd);
+    if (pStartIdx !== -1 && pEndIdx !== -1) {
+      const pinReplacement = `${pinStart}\n  const DEFAULT_PIN = "${adminPin}";\n  `;
+      fullHtml = fullHtml.slice(0, pStartIdx) + pinReplacement + fullHtml.slice(pEndIdx);
+    }
+
+    // Bake updated Menu into downloaded backup file
+    const startMarker = '/*__MENU_DATA_START__*/';
+    const endMarker = '/*__MENU_DATA_END__*/';
+    const startIdx = fullHtml.indexOf(startMarker);
+    const endIdx = fullHtml.indexOf(endMarker);
+    if (startIdx !== -1 && endIdx !== -1) {
+      const replacement = `${startMarker}\n  const DEFAULT_MENU = ${JSON.stringify(MENU, null, 2)};\n  `;
+      fullHtml = fullHtml.slice(0, startIdx) + replacement + fullHtml.slice(endIdx);
+    }
+
+    const blob = new Blob([fullHtml], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'epos.html';
+    a.click();
+    alert("Downloaded backup 'epos.html' with your menu and Admin PIN saved!");
+  }
+
+  // Unpack Every Menu Item & Selected Deal Choices into Individual Stock Item Names
+  function addStockCount(stockMap, label, amount) {
+    if (!stockMap[label]) stockMap[label] = 0;
+    stockMap[label] += amount;
+  }
+
+  function addStockFromItem(it, stockMap) {
+    const qty = it.qty || 1;
+
+    // If the item has individual dealChoices picked from the pop-up, unpack each chosen item directly
+    if (Array.isArray(it.dealChoices) && it.dealChoices.length > 0) {
+      it.dealChoices.forEach(choiceName => {
+        addStockFromItem({ name: choiceName, sub: "", qty: qty }, stockMap);
+      });
+      return;
+    }
+
+    const n = (it.name || '').toLowerCase();
+    const s = (it.sub || '').toLowerCase();
+    const combined = `${n} ${s}`;
+
+    // 0. Poster "Any 3 Meals for £12.00" Box Meals (Meal 1 – Meal 5, Served with Reg Chips, No Drink)
+    if (n.startsWith('meal 1:')) {
+      addStockCount(stockMap, 'Chicken Pieces', 1 * qty);
+      addStockCount(stockMap, 'Chicken Nuggets', 3 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      return;
+    }
+    if (n.startsWith('meal 2:')) {
+      addStockCount(stockMap, 'Chicken Pieces', 2 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      return;
+    }
+    if (n.startsWith('meal 3:')) {
+      addStockCount(stockMap, 'Chicken Nuggets', 5 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      return;
+    }
+    if (n.startsWith('meal 4:')) {
+      addStockCount(stockMap, '1/4 Pounder Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      return;
+    }
+    if (n.startsWith('meal 5:')) {
+      addStockCount(stockMap, 'Chicken Strips', 3 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      return;
+    }
+
+    // 1. Multi-Item Deals (fallback for non-popup entries)
+    if (n.includes('any 3 burgers')) {
+      addStockCount(stockMap, 'Any 3 Burgers (Mix)', 3 * qty);
+      return;
+    }
+    if (n.includes('any 3 meals')) {
+      addStockCount(stockMap, 'Any 3 Meals (Mix)', 3 * qty);
+      addStockCount(stockMap, 'Regular Chips', 3 * qty);
+      return;
+    }
+    if (n.includes('2 mini strip burgers')) {
+      addStockCount(stockMap, 'Mini Strip Burgers', 2 * qty);
+      return;
+    }
+    if (n.includes('2 apple pies')) {
+      addStockCount(stockMap, 'Apple Pies', 2 * qty);
+      return;
+    }
+    if (n.includes('2 chocolate doughnuts')) {
+      addStockCount(stockMap, 'Chocolate Doughnuts', 2 * qty);
+      return;
+    }
+
+    // 2. Numbered Meals (#1 to #14) & Family Bucket
+    if (n.startsWith('#1 ') || n.includes('2 pcs chicken meal')) {
+      addStockCount(stockMap, 'Chicken Pieces', 2 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#2 ') || n.includes('5 spicy wings meal')) {
+      addStockCount(stockMap, 'Spicy Wings', 5 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#3 ') || n.includes('3 pcs chicken meal')) {
+      addStockCount(stockMap, 'Chicken Pieces', 3 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 2 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#4 ') || n.includes('1 pc chicken meal')) {
+      addStockCount(stockMap, 'Chicken Pieces', 1 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 3 * qty);
+      addStockCount(stockMap, 'Apple Pies', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#5 ') || n.includes('chicken burger + 4 wings')) {
+      addStockCount(stockMap, 'Chicken Fillet Burgers', 1 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 4 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#6 ') || n.includes('chicken burger meal')) {
+      addStockCount(stockMap, 'Chicken Fillet Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#7 ') || n.includes('cheese burger meal')) {
+      addStockCount(stockMap, 'Cheese Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#8 ') || n.includes('value box meal')) {
+      addStockCount(stockMap, 'Chicken Pieces', 2 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 2 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#9 ') || n.includes('1/4 pounder meal')) {
+      addStockCount(stockMap, '1/4 Pounder Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#10 ') || n.includes('1/2 pounder meal')) {
+      addStockCount(stockMap, '1/2 Pounder Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#11 ') || n.includes('value burger meal')) {
+      addStockCount(stockMap, 'Value Burgers', 1 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 2 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#12 ') || n.includes('veggie burger meal')) {
+      addStockCount(stockMap, 'Veggie Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#13 ') || n.includes('beans burger meal')) {
+      addStockCount(stockMap, 'Spicy Bean Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.startsWith('#14 ') || n.includes('fish burger meal')) {
+      addStockCount(stockMap, 'Fish Burgers', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.includes('special family bucket')) {
+      addStockCount(stockMap, 'Chicken Pieces', 7 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 4 * qty);
+      addStockCount(stockMap, 'Regular Chips', 3 * qty);
+      return;
+    }
+
+    // 3. Individual Burgers Only
+    if (n === 'cheese burger') { addStockCount(stockMap, 'Cheese Burgers', 1 * qty); return; }
+    if (n === 'chicken steak burger') { addStockCount(stockMap, 'Chicken Steak Burgers', 1 * qty); return; }
+    if (n === 'chicken fillet burger') { addStockCount(stockMap, 'Chicken Fillet Burgers', 1 * qty); return; }
+    if (n === '1/4 pounder burger') { addStockCount(stockMap, '1/4 Pounder Burgers', 1 * qty); return; }
+    if (n === '1/2 pounder burger') { addStockCount(stockMap, '1/2 Pounder Burgers', 1 * qty); return; }
+    if (n === 'veggie burger') { addStockCount(stockMap, 'Veggie Burgers', 1 * qty); return; }
+    if (n === 'spicy bean burger') { addStockCount(stockMap, 'Spicy Bean Burgers', 1 * qty); return; }
+    if (n === 'fish burger') { addStockCount(stockMap, 'Fish Burgers', 1 * qty); return; }
+
+    // 4. Wraps & Strip/Fish Meals
+    if (n.includes('chicken strips wrap')) {
+      addStockCount(stockMap, 'Chicken Strips Wraps', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.includes('falafel wrap')) {
+      addStockCount(stockMap, 'Falafel Wraps', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.includes('veggie wrap')) {
+      addStockCount(stockMap, 'Veggie Wraps', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.includes('beef wrap')) {
+      addStockCount(stockMap, 'Beef Wraps', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.includes('4 fish finger meal')) {
+      addStockCount(stockMap, 'Fish Fingers', 4 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      return;
+    }
+    if (n.includes('4 fish fingers only')) {
+      addStockCount(stockMap, 'Fish Fingers', 4 * qty);
+      return;
+    }
+    if (n.includes('fish (cod) & chips')) {
+      addStockCount(stockMap, 'Fish (Cod)', 1 * qty);
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+      return;
+    }
+
+    // 5. Individual Chicken Pieces, Wings, Strips & Nuggets
+    const pcMatch = n.match(/(\d+)\s*pcs?\s*chicken/);
+    if (pcMatch && !n.includes('nugget') && !n.includes('bite')) {
+      addStockCount(stockMap, 'Chicken Pieces', parseInt(pcMatch[1], 10) * qty);
+      return;
+    }
+
+    const wingMatch = n.match(/(\d+)\s*(?:spicy\s*|hot\s*)?wings?/);
+    if (wingMatch) {
+      addStockCount(stockMap, 'Spicy Wings', parseInt(wingMatch[1], 10) * qty);
+      return;
+    }
+
+    const stripMatch = n.match(/(\d+)\s*strips?/);
+    if (stripMatch && !n.includes('wrap') && !n.includes('burger')) {
+      addStockCount(stockMap, 'Chicken Strips', parseInt(stripMatch[1], 10) * qty);
+      if (n.includes('meal')) {
+        addStockCount(stockMap, 'Regular Chips', 1 * qty);
+        addStockCount(stockMap, 'Can Drinks', 1 * qty);
+      }
+      return;
+    }
+
+    const nugMatch = n.match(/(\d+)\s*chicken\s*nuggets?/);
+    if (nugMatch) {
+      addStockCount(stockMap, 'Chicken Nuggets', parseInt(nugMatch[1], 10) * qty);
+      return;
+    }
+
+    const biteMatch = n.match(/(\d+)\s*chicken\s*bites?/);
+    if (biteMatch) {
+      addStockCount(stockMap, 'Chicken Bites', parseInt(biteMatch[1], 10) * qty);
+      return;
+    }
+
+   // 6. Individual Sides, Chips & Add-Ons
+    if (n === 'small chips' || n === '+ add chips to offer') { addStockCount(stockMap, 'Regular Chips', 1 * qty); return; }
+    if (n === 'large chips') { addStockCount(stockMap, 'Large Chips', 1 * qty); return; }
+    if (n.includes('fat chips (small')) { addStockCount(stockMap, 'Fat Chips (Small/Med)', 1 * qty); return; }
+    if (n.includes('fat chips (large')) { addStockCount(stockMap, 'Fat Chips (Large)', 1 * qty); return; }
+    if (n === 'chips & cheese') { addStockCount(stockMap, 'Chips & Cheese', 1 * qty); return; }
+    if (n === 'peri peri chips') { addStockCount(stockMap, 'Peri Peri Chips', 1 * qty); return; }
+
+    const mozzMatch = n.match(/(\d+)\s*mozzarella\s*sticks?/);
+    if (mozzMatch) { addStockCount(stockMap, 'Mozzarella Sticks', parseInt(mozzMatch[1], 10) * qty); return; }
+
+    const ringMatch = n.match(/(\d+)\s*onion\s*rings?/);
+    if (ringMatch) { addStockCount(stockMap, 'Onion Rings', parseInt(ringMatch[1], 10) * qty); return; }
+
+    if (n === 'small coleslaw') { addStockCount(stockMap, 'Small Coleslaw', 1 * qty); return; }
+    if (n === 'dip sauce' || n === '+ extra sauce') { addStockCount(stockMap, 'Dip Sauces', 1 * qty); return; }
+    if (n.includes('peri salt')) { addStockCount(stockMap, 'Peri Salt Add-On', 1 * qty); return; }
+
+    // 7. Individual Desserts & Drinks
+    if (n === '1 apple pie' || n === '+ add apple pie') { addStockCount(stockMap, 'Apple Pies', 1 * qty); return; }
+    if (n === 'chocolate cake slice') { addStockCount(stockMap, 'Chocolate Cake Slices', 1 * qty); return; }
+    if (n === 'cheese cake slice') { addStockCount(stockMap, 'Cheese Cake Slices', 1 * qty); return; }
+    if (n === '1 chocolate doughnut') { addStockCount(stockMap, 'Chocolate Doughnuts', 1 * qty); return; }
+    if (n === 'can drink') { addStockCount(stockMap, 'Can Drinks', 1 * qty); return; }
+    if (n.includes('1.5 ltr bottle')) { addStockCount(stockMap, '1.5 Ltr Bottle Drinks', 1 * qty); return; }
+
+    // 8. Fallback for any newly added custom menu items in Edit Menu
+    const cleanLabel = (it.name || 'Custom Item').replace(/^#\d+\s*/, '').replace(/\s*Meal$/i, '').trim();
+    addStockCount(stockMap, cleanLabel, 1 * qty);
+    if (combined.includes('fries') || combined.includes('chips')) {
+      addStockCount(stockMap, 'Regular Chips', 1 * qty);
+    }
+    if (combined.includes('drink')) {
+      addStockCount(stockMap, 'Can Drinks', 1 * qty);
+    }
+  }
+
+  // Daily Report, Individual Stock Counts, Hourly Sales & 80mm Printing
+  function extractSaleHour(s) {
+    if (typeof s.hour === 'number' && !isNaN(s.hour)) return s.hour;
+    const match = (s.time || '').match(/(\d{1,2}):\d{2}/);
+    return match ? parseInt(match[1], 10) : 0;
+  }
+
+  function getDailyTotals() {
+    let cash = 0, card = 0;
+    const hourMap = {};
+    const stockCounts = {};
+
+    salesHistory.forEach(s => {
+      if (s.method === 'CASH') cash += s.total;
+      else card += s.total;
+
+      const hr = extractSaleHour(s);
+      if (!hourMap[hr]) {
+        const padHr = String(hr).padStart(2, '0');
+        hourMap[hr] = { hour: hr, label: `${padHr}:00 - ${padHr}:59`, orders: 0, rev: 0 };
+      }
+      hourMap[hr].orders += 1;
+      hourMap[hr].rev += s.total;
+
+      (s.items || []).forEach(it => {
+        addStockFromItem(it, stockCounts);
+      });
+    });
+
+    const stockList = Object.entries(stockCounts)
+      .filter(([, count]) => count > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({ name, count }));
+    const hourlyList = Object.values(hourMap).sort((a, b) => a.hour - b.hour);
+    return { count: salesHistory.length, cash, card, grand: cash + card, stockList, hourlyList };
+  }
+
+  function openReport() {
+    if (!currentUser || currentUser.role !== 'admin') {
+      alert("Admin PIN required to view Daily Reports.");
+      return;
+    }
+    const totals = getDailyTotals();
+    document.getElementById('rep-count').innerText = totals.count;
+    document.getElementById('rep-cash').innerText = `£${totals.cash.toFixed(2)}`;
+    document.getElementById('rep-card').innerText = `£${totals.card.toFixed(2)}`;
+    document.getElementById('rep-total').innerText = `£${totals.grand.toFixed(2)}`;
+
+    const repStock = document.getElementById('rep-stock-list');
+    repStock.innerHTML = '';
+    if (totals.stockList.length === 0) {
+      repStock.innerHTML = '<div style="color:var(--muted); font-size:0.85rem;">No stock sold yet today.</div>';
+    } else {
+      totals.stockList.forEach(st => {
+        repStock.innerHTML += `<div class="rep-breakdown-row"><span>${st.name}</span><strong style="color:var(--green-bright);">${st.count}</strong></div>`;
+      });
+    }
+
+    const repHourly = document.getElementById('rep-hourly-list');
+    repHourly.innerHTML = '';
+    if (totals.hourlyList.length === 0) {
+      repHourly.innerHTML = '<div style="color:var(--muted); font-size:0.85rem;">No hourly sales yet today.</div>';
+    } else {
+      totals.hourlyList.forEach(h => {
+        repHourly.innerHTML += `<div class="rep-breakdown-row"><span><strong>${h.label}</strong> (${h.orders})</span><span>£${h.rev.toFixed(2)}</span></div>`;
+      });
+    }
+
+    document.getElementById('report-modal').style.display = 'flex';
+  }
+
+  function printXZReport(type) {
+    if (type === 'Z' && !confirm("Print End of Day Z-Report, clear sales history, and reset Order # to 101?")) {
+      return;
+    }
+
+    const totals = getDailyTotals();
+    const now = new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+
+    if (type === 'X') {
+      document.getElementById('z-title').innerText = 'MID-SHIFT X-REPORT';
+      document.getElementById('z-subtitle').innerText = 'Non-Resetting Shift Check';
+      document.getElementById('z-footer').innerText = 'X-Read Only — Totals Not Cleared';
+    } else {
+      document.getElementById('z-title').innerText = 'END OF DAY Z-REPORT';
+      document.getElementById('z-subtitle').innerText = 'Final Shift Closing Summary';
+      document.getElementById('z-footer').innerText = 'End of Shift Summary — Till Reset';
+    }
+
+    document.getElementById('z-date').innerText = now;
+    document.getElementById('z-count').innerText = totals.count;
+    document.getElementById('z-cash').innerText = `£${totals.cash.toFixed(2)}`;
+    document.getElementById('z-card').innerText = `£${totals.card.toFixed(2)}`;
+    document.getElementById('z-total').innerText = `£${totals.grand.toFixed(2)}`;
+
+    const zStock = document.getElementById('z-stock-breakdown');
+    zStock.innerHTML = '';
+    if (totals.stockList.length === 0) {
+      zStock.innerHTML = '<div class="r-center">No stock items sold</div>';
+    } else {
+      totals.stockList.forEach(st => {
+        zStock.innerHTML += `<div class="r-row"><span>${st.name}:</span><span class="r-bold">${st.count}</span></div>`;
+      });
+    }
+
+    const zHourly = document.getElementById('z-hourly-breakdown');
+    zHourly.innerHTML = '';
+    if (totals.hourlyList.length === 0) {
+      zHourly.innerHTML = '<div class="r-center">No hourly sales</div>';
+    } else {
+      totals.hourlyList.forEach(h => {
+        zHourly.innerHTML += `<div class="r-row"><span>${h.label} (${h.orders} ord)</span><span>£${h.rev.toFixed(2)}</span></div>`;
+      });
+    }
+
+    clearPrintModes();
+    document.body.classList.add('printing-zreport');
+    window.print();
+    setTimeout(() => clearPrintModes(), 500);
+
+    // Automatically save CSV silently to C:\CVG_Till\Reports & reset shift after Z-Report prints
+    if (type === 'Z') {
+      resetDay(true);
+    }
+  }
+
+  function printHourlyReport() {
+    const totals = getDailyTotals();
+    const now = new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+
+    document.getElementById('h-date').innerText = now;
+    document.getElementById('h-count').innerText = totals.count;
+    document.getElementById('h-total').innerText = `£${totals.grand.toFixed(2)}`;
+
+    const hBox = document.getElementById('h-breakdown');
+    hBox.innerHTML = '';
+    if (totals.hourlyList.length === 0) {
+      hBox.innerHTML = '<div class="r-center">No sales recorded yet</div>';
+    } else {
+      totals.hourlyList.forEach(h => {
+        hBox.innerHTML += `<div class="r-row"><span>${h.label} (${h.orders} orders)</span><span class="r-bold">£${h.rev.toFixed(2)}</span></div>`;
+      });
+    }
+
+    clearPrintModes();
+    document.body.classList.add('printing-hourly');
+    window.print();
+    setTimeout(() => clearPrintModes(), 500);
+  }
+
+  function buildCSVString() {
+    const totals = getDailyTotals();
+    let csv = "Order,Time,Method,Subtotal,Discount,Total,Items\n";
+    salesHistory.forEach(s => {
+      const itemsStr = (s.items || []).map(i => `${i.qty}x ${i.name}`).join(' | ');
+      const sub = (s.subtotal !== undefined ? s.subtotal : s.total).toFixed(2);
+      const disc = (s.discount || 0).toFixed(2);
+      csv += `${s.order},"${s.time}",${s.method},${sub},${disc},${s.total.toFixed(2)},"${itemsStr}"\n`;
+    });
+    csv += "\nINDIVIDUAL STOCK SOLD TODAY,Total Quantity\n";
+    totals.stockList.forEach(st => {
+      csv += `"${st.name}",${st.count}\n`;
+    });
+    csv += "\nHOURLY BREAKDOWN,Orders,Total Sales\n";
+    totals.hourlyList.forEach(h => {
+      csv += `"${h.label}",${h.orders},${h.rev.toFixed(2)}\n`;
+    });
+    return csv;
+  }
+
+  function saveReportToDiskSilently() {
+    if (salesHistory.length === 0) return;
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const filename = `CVG_ZReport_${stamp}.csv`;
+    const csv = buildCSVString();
+
+    fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename, csv })
+    }).catch(err => console.warn('Silent report save failed:', err));
+  }
+
+  function exportCSV() {
+    const csv = buildCSVString();
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `CVG_Sales_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  function resetDay(skipConfirm = false) {
+    if (!skipConfirm && !confirm("Save Z-Report CSV to C:\\CVG_Till\\Reports, clear sales history, and reset Order # to 101?")) {
+      return;
+    }
+
+    saveReportToDiskSilently();
+
+    salesHistory = [];
+    orderCounter = 101;
+    localStorage.setItem('cvg_sales', '[]');
+    localStorage.setItem('cvg_order_num', '101');
+    localStorage.setItem('cvg_business_date', new Date().toLocaleDateString('en-GB'));
+
+    // Clear embedded snapshot so Exit Till saves a clean slate with 0 orders
+    document.querySelectorAll('script').forEach(sc => {
+      if (sc.textContent.includes('/*CVG_SNAPSHOT_START*/')) {
+        sc.textContent = sc.textContent.replace(
+          /\/\/ \/\*CVG_SNAPSHOT_START\*\/[\s\S]*?\/\/ \/\*CVG_SNAPSHOT_END\*\//,
+          "// /*CVG_SNAPSHOT_START*/\n  window.__CVG_EMBEDDED_DATA__ = null;\n  // /*CVG_SNAPSHOT_END*/"
+        );
+      }
+    });
+
+    document.getElementById('order-number').innerText = `Order #101`;
+    broadcastBasket();
+    openReport();
+  }
+
+  function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+  function toggleFullScreen() {
+    if (!document.fullscreenElement) {
+      autoFullScreenEnabled = true;
+      requestFullScreenSafe();
+    } else {
+      autoFullScreenEnabled = false;
+      document.exitFullscreen();
+    }
+  }
+
+  init();
+</script>
+
+</body></html>
