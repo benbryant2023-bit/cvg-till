@@ -449,6 +449,7 @@
   <div class="header-btns">
     <button id="till-status-btn" class="btn-status-closed" onclick="toggleTillOpenStatus()">Till: CLOSED</button>
     <button class="btn-cfd" onclick="openSecondScreenWindow()">Customer Screen</button>
+    <button id="printer-toggle-btn" class="btn-status-open" onclick="togglePrinterEnabled()">Printer: ON</button>
     <button onclick="reprintLastReceipt()">Print Receipt</button>
     <button id="btn-admin-menu" onclick="openEditor()">Edit Menu</button>
     <button id="btn-admin-settings" onclick="openSettings()">Settings</button>
@@ -2991,6 +2992,7 @@ let __cvgHasDiskData = false;
   function init() {
     document.getElementById('order-number').innerText = `Order #${orderCounter}`;
     updateTillStatusButton();
+    updatePrinterToggleButton();
     updateRecallButton();
     applyShopSettings();
     renderCategories();
@@ -3452,8 +3454,29 @@ let __cvgHasDiskData = false;
     });
   }
 
-  // Silent 1mm Cash Drawer Kick Pulse (No Paper Receipt Printed)
+  let isPrinterEnabled = localStorage.getItem('cvg_printer_enabled') !== 'false';
+
+  function updatePrinterToggleButton() {
+    const btn = document.getElementById('printer-toggle-btn');
+    if (!btn) return;
+    if (isPrinterEnabled) {
+      btn.innerText = 'Printer: ON';
+      btn.className = 'btn-status-open';
+    } else {
+      btn.innerText = 'Printer: OFF';
+      btn.className = 'btn-status-closed';
+    }
+  }
+
+  function togglePrinterEnabled() {
+    isPrinterEnabled = !isPrinterEnabled;
+    localStorage.setItem('cvg_printer_enabled', isPrinterEnabled.toString());
+    updatePrinterToggleButton();
+  }
+
+  // Silent 1mm Cash Drawer Kick Pulse (Skipped if Printer is toggled OFF)
   function triggerDrawerPulse() {
+    if (!isPrinterEnabled) return;
     clearPrintModes();
     const receiptEl = document.getElementById('receipt-print');
     receiptEl.classList.add('drawer-pulse');
