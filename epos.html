@@ -17,7 +17,7 @@
     --border: #4a1c1c;
   }
 
- * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
   html { font-size: 16px; }
   body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
@@ -824,84 +824,6 @@
   </div>
 </div>
 <!-- Clean 2-Column Admin Settings Modal -->
-<div id="settings-modal" class="modal">
-  <div class="modal-content" style="width: 980px; max-width: 96vw;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h2 style="margin-bottom:0;">Till &amp; Shop Settings</h2>
-      <span style="font-size:0.85rem; color:var(--muted);">Changes save directly to C:\CVG_Till\till_data.json</span>
-    </div>
-
-    <div class="settings-layout">
-      <!-- Left Column: Shop Details & Display Font Size -->
-      <div style="display:flex; flex-direction:column; gap:14px;">
-        <div class="settings-card">
-          <h3>1. Shop &amp; Receipt Header Details</h3>
-          <label for="set-shop-name">Shop Name</label>
-          <input type="text" id="set-shop-name" placeholder="CHICKEN VILLAGE & GRILL">
-
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-            <div>
-              <label for="set-shop-addr1">Address Line 1</label>
-              <input type="text" id="set-shop-addr1" placeholder="105 Plaistow Road">
-            </div>
-            <div>
-              <label for="set-shop-addr2">Address Line 2</label>
-              <input type="text" id="set-shop-addr2" placeholder="Plaistow, London E15 3ET">
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-            <div>
-              <label for="set-shop-tel">Telephone</label>
-              <input type="text" id="set-shop-tel" placeholder="07944114005">
-            </div>
-            <div>
-              <label for="set-receipt-footer">Receipt Footer Message</label>
-              <input type="text" id="set-receipt-footer" placeholder="Thank you for your order!">
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <h3>2. Till Screen Font Size</h3>
-          <div style="font-size:0.84rem; color:var(--muted);">Tap to preview and scale buttons, menu items, and basket text across the till:</div>
-          <div class="font-size-pills" id="font-size-pills">
-            <button type="button" class="font-pill" data-size="14" onclick="previewTillFontSize(14)">Compact<br><small>90%</small></button>
-            <button type="button" class="font-pill active" data-size="16" onclick="previewTillFontSize(16)">Normal<br><small>100%</small></button>
-            <button type="button" class="font-pill" data-size="18" onclick="previewTillFontSize(18)">Large<br><small>112%</small></button>
-            <button type="button" class="font-pill" data-size="20" onclick="previewTillFontSize(20)">X-Large<br><small>125%</small></button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Column: Owner Discount & Admin/Staff PINs -->
-      <div style="display:flex; flex-direction:column; gap:14px;">
-        <div class="settings-card">
-          <h3>3. Owner Discount Button (%)</h3>
-          <div style="display:flex; gap:10px; align-items:center;">
-            <input type="number" id="set-owner-disc" min="1" max="100" step="1" value="10" style="width:95px; text-align:center; font-weight:bold; font-size:1.1rem;">
-            <span style="font-size:0.86rem; color:var(--muted);">Sets the discount percentage on the basket button and printed receipt.</span>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <h3>4. Admin &amp; Staff Login PINs</h3>
-          <div id="settings-users-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px;"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bottom Action Bar -->
-    <div class="modal-actions" style="grid-template-columns: repeat(5, 1fr); margin-top:16px;">
-      <button style="background:var(--green); border:2px solid var(--green-bright);" onclick="saveAllSettings()">Save All Settings</button>
-      <button style="background:#1565c0; border:1px solid #64b5f6;" onclick="updateTillSoftware()">Update Software</button>
-      <button style="background:#00695c;" onclick="testPrinterAndDrawer()">Test Receipt</button>
-      <button style="background:#4e342e;" onclick="downloadUpdatedEPOS()">Backup File</button>
-      <button style="background:var(--red);" onclick="closeSettingsModal()">Close</button>
-    </div>
-  </div>
-</div>
-   <!-- Clean 2-Column Admin Settings Modal -->
 <div id="settings-modal" class="modal">
   <div class="modal-content" style="width: 980px; max-width: 96vw;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -1891,7 +1813,8 @@ let __cvgHasDiskData = false;
     addr2: "Plaistow, London E15 3ET",
     tel: "07944114005",
     footer: "Thank you for your order!",
-    ownerDiscountPct: 10
+    ownerDiscountPct: 10,
+    fontSizePx: 16
   };
 
   let shopSettings = Object.assign(
@@ -1899,8 +1822,29 @@ let __cvgHasDiskData = false;
     DEFAULT_SHOP_SETTINGS,
     JSON.parse(localStorage.getItem('cvg_shop_settings') || '{}')
   );
+  let pendingFontSizePx = shopSettings.fontSizePx || 16;
+
+  function applyTillFontSize(px) {
+    const validPx = [14, 16, 18, 20].includes(Number(px)) ? Number(px) : 16;
+    document.documentElement.style.fontSize = `${validPx}px`;
+    document.querySelectorAll('#font-size-pills .font-pill').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.size) === validPx);
+    });
+  }
+
+  function previewTillFontSize(px) {
+    pendingFontSizePx = px;
+    applyTillFontSize(px);
+  }
+
+  function closeSettingsModal() {
+    applyTillFontSize(shopSettings.fontSizePx || 16);
+    closeModal('settings-modal');
+  }
 
   function applyShopSettings() {
+    applyTillFontSize(shopSettings.fontSizePx || 16);
+
     const rCenterEls = document.querySelectorAll('#receipt-print .r-center');
     if (rCenterEls.length >= 5) {
       rCenterEls[0].innerText = shopSettings.shopName;
@@ -1927,6 +1871,9 @@ let __cvgHasDiskData = false;
       alert("Admin PIN required to open Settings.");
       return;
     }
+
+    pendingFontSizePx = shopSettings.fontSizePx || 16;
+    applyTillFontSize(pendingFontSizePx);
 
     document.getElementById('set-shop-name').value = shopSettings.shopName;
     document.getElementById('set-shop-addr1').value = shopSettings.addr1;
@@ -1977,7 +1924,8 @@ let __cvgHasDiskData = false;
       addr2: document.getElementById('set-shop-addr2').value.trim() || DEFAULT_SHOP_SETTINGS.addr2,
       tel: document.getElementById('set-shop-tel').value.trim() || DEFAULT_SHOP_SETTINGS.tel,
       footer: document.getElementById('set-receipt-footer').value.trim() || DEFAULT_SHOP_SETTINGS.footer,
-      ownerDiscountPct: discPct
+      ownerDiscountPct: discPct,
+      fontSizePx: pendingFontSizePx
     };
 
     tillUsers = updatedUsers;
@@ -1991,7 +1939,7 @@ let __cvgHasDiskData = false;
 
     applyShopSettings();
     renderBasket();
-    alert("All Shop Settings, Discount %, and Staff PINs saved!");
+    alert("All Shop Settings, Font Size, Discount %, and Staff PINs saved!");
   }
 
   function testPrinterAndDrawer() {
