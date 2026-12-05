@@ -338,33 +338,69 @@
   .rep-breakdown-title { font-size: 0.88rem; font-weight: bold; color: var(--green-bright); margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
   .rep-breakdown-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 4px 0; border-bottom: 1px dashed #331414; gap: 6px; }
 
-  /* Menu & PIN Editor Form */
-  .pin-settings-bar {
-    display: flex; gap: 8px; align-items: center; background: var(--bg); padding: 10px 12px;
-    border-radius: 8px; border: 1px solid var(--green-bright); margin-bottom: 12px;
+  /* Clean 2-Column Menu & Price Editor */
+  .editor-layout { display: grid; grid-template-columns: 310px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 820px) { .editor-layout { grid-template-columns: 1fr; } }
+  .editor-form {
+    display: flex; flex-direction: column; gap: 10px; background: var(--bg);
+    padding: 15px; border-radius: 10px; border: 1px solid var(--border);
   }
-  .pin-settings-bar label { font-size: 0.9rem; font-weight: bold; color: var(--green-bright); white-space: nowrap; }
-  .pin-settings-bar input {
-    width: 110px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border);
-    background: var(--card); color: #fff; font-size: 1rem; font-weight: bold; text-align: center;
-  }
-  .pin-settings-bar button {
-    padding: 8px 14px; border: none; border-radius: 6px; background: var(--green);
-    color: #fff; font-weight: bold; cursor: pointer;
-  }
-
-  .editor-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .editor-form label { font-size: 0.8rem; font-weight: bold; color: var(--muted); margin-bottom: -6px; }
   .editor-form input, .editor-form select {
-    padding: 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: #fff; font-size: 0.95rem;
+    padding: 10px 12px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--card); color: #fff; font-size: 0.96rem;
   }
-  .editor-form-btns { display: flex; gap: 8px; }
-  .editor-form-btns button { flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; }
-  .editor-list { max-height: 220px; overflow-y: auto; border-top: 1px solid var(--border); padding-top: 8px; }
-  .editor-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; gap: 8px; }
-  .editor-item.editing-highlight { background: rgba(76, 175, 80, 0.15); padding: 7px 6px; border-radius: 6px; }
-  .editor-item-btns { display: flex; gap: 6px; flex-shrink: 0; }
-  .edit-btn { background: var(--green); color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; }
-  .del-btn { background: var(--red); color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+  .editor-form input:focus, .editor-form select:focus { outline: none; border-color: var(--green-bright); }
+  .editor-form-btns { display: flex; gap: 8px; margin-top: 4px; }
+  .editor-form-btns button { flex: 1; padding: 11px; border: none; border-radius: 7px; font-weight: bold; cursor: pointer; color: #fff; font-size: 0.95rem; }
+
+  .editor-right {
+    display: flex; flex-direction: column; gap: 10px; background: var(--bg);
+    padding: 14px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .editor-search-bar {
+    width: 100%; padding: 10px 12px; border-radius: 7px; border: 1px solid var(--green-bright);
+    background: var(--card); color: #fff; font-size: 0.96rem;
+  }
+  .editor-cat-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ed-pill {
+    padding: 6px 11px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted); font-size: 0.8rem; font-weight: bold; cursor: pointer;
+  }
+  .ed-pill.active { background: var(--green); border-color: var(--green-bright); color: #fff; }
+
+  .editor-list { max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; }
+  .editor-item {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; font-size: 0.92rem; gap: 10px;
+  }
+  .editor-item.editing-highlight { border-color: var(--green-bright); background: rgba(76, 175, 80, 0.16); }
+  .editor-item.item-hidden { opacity: 0.52; border-style: dashed; }
+  .editor-item-main { flex: 1; min-width: 0; }
+  .editor-item-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+
+  .quick-price-box {
+    display: flex; align-items: center; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 2px 6px;
+  }
+  .quick-price-box span { color: var(--green-bright); font-weight: bold; font-size: 0.9rem; margin-right: 2px; }
+  .quick-price-input {
+    width: 58px; background: transparent; border: none; color: #fff; font-weight: bold;
+    font-size: 0.92rem; text-align: right; padding: 4px 2px;
+  }
+  .quick-price-input:focus { outline: none; }
+  .move-btn {
+    background: #3a1a1a; color: #fff; border: 1px solid var(--border);
+    padding: 6px 8px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 0.8rem;
+  }
+  .move-btn:hover { border-color: var(--green-bright); }
+  .hide-btn {
+    background: #4e342e; color: #ffcc80; border: 1px solid #ffb74d;
+    padding: 6px 9px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.82rem;
+  }
+  .hide-btn.is-off { background: #1b5e20; color: #fff; border-color: var(--green-bright); }
+  .edit-btn { background: var(--green); color: #fff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+  .del-btn { background: var(--red); color: #fff; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
 
   /* 80mm Thermal Receipt, Silent Drawer Pulse, X/Z-Report & Hourly Report Print Formatting */
   #receipt-print, #zreport-print, #hourly-print { display: none; }
@@ -719,918 +755,52 @@
   </div>
 </div>
 
-<!-- On-Screen Menu & PIN Editor Modal -->
+<!-- Clean 2-Column Menu & Price Editor Modal -->
 <div class="modal" id="editor-modal" style="display: none;">
-  <div class="modal-content" style="width: 600px;">
-    <h2 id="editor-heading">Menu, Price &amp; PIN Editor</h2>
-
-    <!-- Change 4-Digit Login PIN -->
-    <!-- Manage 1 Admin + 3 Staff Accounts & 4-Digit PINs -->
-    <div style="background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--green-bright); margin-bottom: 12px;">
-      <div style="font-weight: bold; color: var(--green-bright); margin-bottom: 8px; font-size: 0.95rem;">Admin &amp; Staff Logins (4-Digit PINs)</div>
-      <div id="user-accounts-editor" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;"></div>
-      <button onclick="saveAllUserAccounts()" style="width: 100%; padding: 9px; border: none; border-radius: 6px; background: var(--green); color: #fff; font-weight: bold; cursor: pointer;">Save Admin &amp; Staff Names / PINs</button>
+  <div class="modal-content" style="width: 1020px; max-width: 96vw;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h2 id="editor-heading" style="margin-bottom:0;">Menu &amp; Price Manager</h2>
+      <span id="editor-item-count" style="font-size:0.88rem; color:var(--muted); font-weight:bold;">0 items</span>
     </div>
 
-    <div class="editor-form">
-      <select id="ed-cat"><option value="Meals (1–14)">Meals (1–14)</option><option value="Special Deals">Special Deals</option><option value="Wraps">Wraps</option><option value="Burgers Only">Burgers Only</option><option value="Chicken &amp; Wings">Chicken &amp; Wings</option><option value="Sides &amp; Chips">Sides &amp; Chips</option><option value="Desserts &amp; Drinks">Desserts &amp; Drinks</option><option value="Meal Add-Ons">Meal Add-Ons</option></select>
-      <input type="text" id="ed-name" placeholder="Item Name (e.g. Spicy Wings Meal)">
-      <input type="text" id="ed-sub" placeholder="Short Description (optional)">
-      <input type="number" step="0.01" id="ed-price" placeholder="Price in £ (e.g. 5.50)">
-      <div class="editor-form-btns">
-        <button id="ed-save-btn" style="background: var(--green);" onclick="saveMenuItem()">+ Add Item to Menu</button>
-        <button id="ed-cancel-btn" style="background: rgb(85, 85, 85); display: none; flex: 0.45 1 0%;" onclick="cancelEditItem()">Cancel Edit</button>
+    <div class="editor-layout">
+      <!-- Left Column: Add or Edit Item Form -->
+      <div class="editor-form">
+        <div style="font-weight:bold; color:var(--green-bright); font-size:1rem; margin-bottom:2px;" id="ed-form-title">Add New Item</div>
+
+        <label for="ed-cat">Category</label>
+        <select id="ed-cat"></select>
+
+        <label for="ed-name">Item Name</label>
+        <input type="text" id="ed-name" placeholder="e.g. #15 Spicy Burger Meal">
+
+        <label for="ed-sub">Short Description (Optional)</label>
+        <input type="text" id="ed-sub" placeholder="e.g. 1 Reg Fries &amp; Can Drink">
+
+        <label for="ed-price">Price (£)</label>
+        <input type="number" step="0.01" id="ed-price" placeholder="e.g. 5.50">
+
+        <div class="editor-form-btns">
+          <button id="ed-save-btn" style="background: var(--green); border:1px solid var(--green-bright);" onclick="saveMenuItem()">+ Add Item</button>
+          <button id="ed-cancel-btn" style="background: #555; display: none; flex: 0.55;" onclick="cancelEditItem()">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Right Column: Search, Category Tabs & Fast Item List -->
+      <div class="editor-right">
+        <input type="text" id="ed-search" class="editor-search-bar" placeholder="Search menu by name, #number, or description..." oninput="renderEditorList()">
+        <div class="editor-cat-pills" id="editor-cat-pills"></div>
+        <div class="editor-list" id="editor-list"></div>
       </div>
     </div>
-    <div class="editor-list" id="editor-list">
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #1 2 Pcs Chicken Meal — £5.50
-              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #2 5 Spicy Wings Meal — £5.00
-              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #3 3 Pcs Chicken Meal — £6.99
-              <br><small style="color:var(--muted);">2 Spicy Wings, Reg Fries, Can</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #4 1 Pc Chicken Meal — £5.99
-              <br><small style="color:var(--muted);">3 Wings, 1 Apple Pie, Fries, Can</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #5 Chicken Burger + 4 Wings — £6.99
-              <br><small style="color:var(--muted);">4 Spicy Wings, Reg Fries, Can</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 4)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 4)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #6 Chicken Burger Meal — £6.00
-              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 5)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 5)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #7 Cheese Burger Meal — £5.00
-              <br><small style="color:var(--muted);">1 Reg Fries, Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 6)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 6)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #8 Value Box Meal — £6.50
-              <br><small style="color:var(--muted);">2 Pcs Chicken, 2 Wings, Fries, Can</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 7)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 7)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #9 1/4 Pounder Meal — £6.00
-              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 8)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 8)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #10 1/2 Pounder Meal — £8.00
-              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 9)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 9)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #11 Value Burger Meal — £6.50
-              <br><small style="color:var(--muted);">With 2 Wings, Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 10)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 10)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #12 Veggie Burger Meal — £6.00
-              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 11)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 11)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #13 Beans Burger Meal — £6.00
-              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 12)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 12)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> #14 Fish Burger Meal — £6.00
-              <br><small style="color:var(--muted);">Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 13)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 13)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> 2 Mini Strip Burgers — £5.00
-              <br><small style="color:var(--muted);">2 for £5 Offer</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 14)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 14)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> 3 Strips Meal — £4.50
-              <br><small style="color:var(--muted);">1 Reg Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 15)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 15)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> 5 Strips Meal — £6.00
-              <br><small style="color:var(--muted);">1 Reg Fries &amp; Can Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 16)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 16)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> 4 Fish Finger Meal — £5.00
-              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 17)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 17)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meals (1–14)]</strong> Fish (Cod) &amp; Chips — £10.00
-              <br><small style="color:var(--muted);">Served with Chips</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meals (1–14)', 18)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meals (1–14)', 18)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Special Deals]</strong> Any 3 Burgers for £10 — £10.00
-              <br><small style="color:var(--muted);">Sun &amp; Mon Only — Tap to Choose 3</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Special Deals', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Special Deals', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Special Deals]</strong> Any 3 Meals for £12 — £12.00
-              <br><small style="color:var(--muted);">Meals 1–5 — Tap to Choose 3</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Special Deals', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Special Deals', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Special Deals]</strong> Special Family Bucket — £13.99
-              <br><small style="color:var(--muted);">7 Pc Chicken, 4 Wings, 3 Reg Chips</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Special Deals', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Special Deals', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Wraps]</strong> Chicken Strips Wrap Meal — £6.99
-              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Wraps', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Wraps]</strong> Falafel Wrap Meal — £6.99
-              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Wraps', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Wraps]</strong> Veggie Wrap Meal — £6.99
-              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Wraps', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Wraps]</strong> Beef Wrap Meal — £6.99
-              <br><small style="color:var(--muted);">With Fries &amp; Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Wraps', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Wraps', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> Cheese Burger — £3.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> Chicken Steak Burger — £3.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> Chicken Fillet Burger — £4.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> 1/4 Pounder Burger — £4.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> 1/2 Pounder Burger — £5.50
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 4)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 4)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> Veggie Burger — £4.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 5)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 5)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> Spicy Bean Burger — £4.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 6)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 6)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> Fish Burger — £4.00
-              <br><small style="color:var(--muted);">Burger Only</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 7)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 7)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Burgers Only]</strong> 4 Fish Fingers Only — £3.00
-              <br><small style="color:var(--muted);">No Fries/Drink</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Burgers Only', 8)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Burgers Only', 8)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 1 Pc Chicken — £2.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 2 Pcs Chicken — £3.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 3 Pcs Chicken — £5.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 4 Pcs Chicken — £6.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 6 Pcs Chicken — £8.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 4)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 4)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 8 Pcs Chicken — £12.00
-              <br><small style="color:var(--muted);">Mega Chicken Deal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 5)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 5)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 10 Pcs Chicken — £15.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 6)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 6)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 12 Pcs Chicken — £18.00
-              <br><small style="color:var(--muted);">Mega Chicken Deal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 7)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 7)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 20 Pcs Chicken — £25.00
-              <br><small style="color:var(--muted);">Mega Chicken Deal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 8)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 8)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 2 Wings — £1.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 9)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 9)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 3 Wings — £1.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 10)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 10)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 4 Wings — £1.80
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 11)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 11)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 5 Wings — £2.30
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 12)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 12)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 6 Wings — £2.70
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 13)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 13)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 10 Wings — £4.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 14)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 14)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Chicken &amp; Wings]</strong> 20 Hot Wings — £9.00
-              <br><small style="color:var(--muted);">Mega Deal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Chicken &amp; Wings', 15)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Chicken &amp; Wings', 15)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Small Chips — £1.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Large Chips — £2.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Fat Chips (Small/Med) — £2.00
-              <br><small style="color:var(--muted);">Traditional Fat Chips</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Fat Chips (Large) — £2.50
-              <br><small style="color:var(--muted);">Traditional Fat Chips</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Chips &amp; Cheese — £2.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 4)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 4)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Peri Peri Chips — £2.30
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 5)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 5)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 4 Chicken Nuggets — £2.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 6)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 6)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 6 Chicken Nuggets — £3.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 7)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 7)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 10 Chicken Nuggets — £5.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 8)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 8)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 20 Chicken Nuggets — £9.00
-              <br><small style="color:var(--muted);">Mega Deal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 9)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 9)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 8 Chicken Bites — £3.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 10)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 10)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 4 Mozzarella Sticks — £2.50
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 11)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 11)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> 8 Onion Rings — £3.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 12)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 12)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Small Coleslaw — £1.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 13)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 13)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Sides &amp; Chips]</strong> Dip Sauce — £0.30
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Sides &amp; Chips', 14)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Sides &amp; Chips', 14)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> 1 Apple Pie — £1.20
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> 2 Apple Pies — £2.00
-              <br><small style="color:var(--muted);">2 for £2.00</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> Chocolate Cake Slice — £2.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> Cheese Cake Slice — £2.00
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> 1 Chocolate Doughnut — £1.20
-              
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 4)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 4)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> 2 Chocolate Doughnuts — £2.00
-              <br><small style="color:var(--muted);">2 for £2.00</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 5)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 5)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> Can Drink — £1.00
-              <br><small style="color:var(--muted);">Pepsi / 7Up / Mirinda</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 6)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 6)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Desserts &amp; Drinks]</strong> 1.5 Ltr Bottle Drink — £2.75
-              <br><small style="color:var(--muted);">Pepsi / 7Up</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Desserts &amp; Drinks', 7)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Desserts &amp; Drinks', 7)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meal Add-Ons]</strong> + Add Chips to Offer — £1.50
-              <br><small style="color:var(--muted);">Extra Chips</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 0)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 0)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meal Add-Ons]</strong> + Add 4 Onion Rings — £1.00
-              <br><small style="color:var(--muted);">To any meal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 1)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 1)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meal Add-Ons]</strong> + Add Peri Salt on Chips — £0.30
-              <br><small style="color:var(--muted);">Extra seasoning</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 2)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 2)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meal Add-Ons]</strong> + Add Apple Pie — £1.20
-              <br><small style="color:var(--muted);">To any meal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 3)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 3)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meal Add-Ons]</strong> + Add 2 Mozzarella Sticks — £1.00
-              <br><small style="color:var(--muted);">To any meal</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 4)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 4)">Delete</button>
-            </div>
-          </div>
-        
-          <div class="editor-item ">
-            <span>
-              <strong>[Meal Add-Ons]</strong> + Extra Sauce — £0.30
-              <br><small style="color:var(--muted);">Per pot</small>
-            </span>
-            <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('Meal Add-Ons', 5)">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('Meal Add-Ons', 5)">Delete</button>
-            </div>
-          </div>
-        </div>
-    <div class="modal-actions">
-      <button style="background: #1b5e20; border: 2px solid var(--green-bright);" onclick="downloadUpdatedEPOS()">Save Menu to USB File</button>
+
+    <div class="modal-actions" style="margin-top:14px;">
+      <button style="background: #1b5e20; border: 2px solid var(--green-bright);" onclick="downloadUpdatedEPOS()">Backup Menu File</button>
       <button style="background: var(--red);" onclick="resetDefaultMenu()">Restore Original</button>
       <button style="background: #444;" onclick="closeEditor()">Done</button>
     </div>
   </div>
 </div>
-
 <!-- Admin Settings Modal -->
 <div id="settings-modal" class="modal">
   <div class="modal-content" style="width: 680px;">
@@ -3002,7 +2172,7 @@ let __cvgHasDiskData = false;
     requestFullScreenSafe();
   }
 
-  function renderCategories() {
+ function renderCategories() {
     const container = document.getElementById('category-tabs');
     container.innerHTML = '';
     Object.keys(MENU).forEach(cat => {
@@ -3017,7 +2187,7 @@ let __cvgHasDiskData = false;
   function renderItems() {
     const grid = document.getElementById('items-grid');
     grid.innerHTML = '';
-    (MENU[currentCategory] || []).forEach(item => {
+    (MENU[currentCategory] || []).filter(item => !item.hidden).forEach(item => {
       const lower = (item.name || '').toLowerCase();
       const detectedDeal = item.dealType || (lower.includes('any 3 meals') ? '3_MEALS' : (lower.includes('any 3 burgers') ? '3_BURGERS' : null));
       const btn = document.createElement('button');
@@ -3592,20 +2762,25 @@ let __cvgHasDiskData = false;
     receiptEl.classList.remove('drawer-pulse');
     window.print();
   }
-  // Menu & PIN Editor
+ // Clean 2-Column Menu & Price Editor
   let editingTarget = null;
+  let editorFilterCat = 'ALL';
 
   function openEditor() {
     if (!currentUser || currentUser.role !== 'admin') {
-      alert("Admin PIN required to edit menu or staff accounts.");
+      alert("Admin PIN required to edit the menu.");
       return;
     }
-    renderUserAccountsEditor();
     const catSelect = document.getElementById('ed-cat');
     catSelect.innerHTML = '';
-    Object.keys(MENU).forEach(cat => { catSelect.innerHTML += `<option value="${cat}">${cat}</option>`; });
+    Object.keys(MENU).forEach(cat => {
+      catSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
+    });
+    document.getElementById('ed-search').value = '';
+    editorFilterCat = currentCategory || 'ALL';
     cancelEditItem();
     catSelect.value = currentCategory;
+    renderEditorCatPills();
     renderEditorList();
     document.getElementById('editor-modal').style.display = 'flex';
   }
@@ -3615,26 +2790,110 @@ let __cvgHasDiskData = false;
     closeModal('editor-modal');
   }
 
+  function setEditorFilterCat(cat) {
+    editorFilterCat = cat;
+    if (cat !== 'ALL' && !editingTarget) {
+      document.getElementById('ed-cat').value = cat;
+    }
+    renderEditorCatPills();
+    renderEditorList();
+  }
+
+  function renderEditorCatPills() {
+    const box = document.getElementById('editor-cat-pills');
+    if (!box) return;
+    const cats = ['ALL', ...Object.keys(MENU)];
+    box.innerHTML = cats.map(c => `
+      <button type="button" class="ed-pill ${editorFilterCat === c ? 'active' : ''}" onclick="setEditorFilterCat('${c.replace(/'/g, "\\'")}')">
+        ${c === 'ALL' ? 'All Categories' : c}
+      </button>
+    `).join('');
+  }
+
   function renderEditorList() {
     const list = document.getElementById('editor-list');
+    const searchInput = document.getElementById('ed-search');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
     list.innerHTML = '';
+    let shownCount = 0;
+
     Object.keys(MENU).forEach(cat => {
+      if (editorFilterCat !== 'ALL' && editorFilterCat !== cat) return;
       MENU[cat].forEach((item, index) => {
+        const matchText = `${item.name} ${item.sub || ''} ${cat}`.toLowerCase();
+        if (query && !matchText.includes(query)) return;
+        shownCount++;
+
         const isBeingEdited = editingTarget && editingTarget.cat === cat && editingTarget.index === index;
+        const safeCat = cat.replace(/'/g, "\\'");
+        const canReorder = editorFilterCat !== 'ALL' && !query;
+
         list.innerHTML += `
-          <div class="editor-item ${isBeingEdited ? 'editing-highlight' : ''}">
-            <span>
-              <strong>[${cat}]</strong> ${item.name} — £${item.price.toFixed(2)}
-              ${item.sub ? `<br><small style="color:var(--muted);">${item.sub}</small>` : ''}
-            </span>
+          <div class="editor-item ${isBeingEdited ? 'editing-highlight' : ''} ${item.hidden ? 'item-hidden' : ''}">
+            <div class="editor-item-main">
+              <div style="font-weight:700; font-size:0.95rem;">
+                ${editorFilterCat === 'ALL' ? `<span style="color:var(--green-bright); font-size:0.8rem;">[${cat}]</span> ` : ''}
+                ${item.name}
+                ${item.hidden ? `<span style="background:#7f0000; color:#ff8a80; font-size:0.72rem; padding:2px 6px; border-radius:4px; margin-left:6px;">HIDDEN</span>` : ''}
+              </div>
+              ${item.sub ? `<div style="color:var(--muted); font-size:0.8rem; margin-top:2px;">${item.sub}</div>` : ''}
+            </div>
+
             <div class="editor-item-btns">
-              <button class="edit-btn" onclick="startEditMenuItem('${cat}', ${index})">Edit</button>
-              <button class="del-btn" onclick="deleteMenuItem('${cat}', ${index})">Delete</button>
+              ${canReorder ? `
+                <button class="move-btn" title="Move Up" onclick="moveMenuItem('${safeCat}', ${index}, -1)">▲</button>
+                <button class="move-btn" title="Move Down" onclick="moveMenuItem('${safeCat}', ${index}, 1)">▼</button>
+              ` : ''}
+              <div class="quick-price-box" title="Change price directly">
+                <span>£</span>
+                <input type="number" step="0.01" class="quick-price-input" value="${item.price.toFixed(2)}" onchange="quickUpdatePrice('${safeCat}', ${index}, this.value)">
+              </div>
+              <button class="hide-btn ${item.hidden ? 'is-off' : ''}" onclick="toggleHideMenuItem('${safeCat}', ${index})">${item.hidden ? 'Show' : 'Hide'}</button>
+              <button class="edit-btn" onclick="startEditMenuItem('${safeCat}', ${index})">Edit</button>
+              <button class="del-btn" onclick="deleteMenuItem('${safeCat}', ${index})">Delete</button>
             </div>
           </div>
         `;
       });
     });
+
+    const countEl = document.getElementById('editor-item-count');
+    if (countEl) countEl.innerText = `${shownCount} ${shownCount === 1 ? 'item' : 'items'} shown`;
+
+    if (shownCount === 0) {
+      list.innerHTML = `<div style="text-align:center; color:var(--muted); padding:30px 10px;">No menu items match "${query}".</div>`;
+    }
+  }
+
+  function quickUpdatePrice(cat, index, rawVal) {
+    const newPrice = parseFloat(rawVal);
+    if (isNaN(newPrice) || newPrice < 0) {
+      alert("Please enter a valid price.");
+      renderEditorList();
+      return;
+    }
+    MENU[cat][index].price = Math.round(newPrice * 100) / 100;
+    localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+    renderEditorList();
+    renderItems();
+  }
+
+  function moveMenuItem(cat, index, direction) {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= MENU[cat].length) return;
+    const temp = MENU[cat][index];
+    MENU[cat][index] = MENU[cat][targetIdx];
+    MENU[cat][targetIdx] = temp;
+    localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+    renderEditorList();
+    renderItems();
+  }
+
+  function toggleHideMenuItem(cat, index) {
+    MENU[cat][index].hidden = !MENU[cat][index].hidden;
+    localStorage.setItem('cvg_menu', JSON.stringify(MENU));
+    renderEditorList();
+    renderItems();
   }
 
   function startEditMenuItem(cat, index) {
@@ -3647,6 +2906,7 @@ let __cvgHasDiskData = false;
     document.getElementById('ed-sub').value = item.sub || '';
     document.getElementById('ed-price').value = item.price.toFixed(2);
 
+    document.getElementById('ed-form-title').innerText = `Editing Item`;
     document.getElementById('editor-heading').innerText = `Editing: ${item.name}`;
     document.getElementById('ed-save-btn').innerText = 'Save Changes';
     document.getElementById('ed-cancel-btn').style.display = 'inline-block';
@@ -3658,8 +2918,10 @@ let __cvgHasDiskData = false;
     document.getElementById('ed-name').value = '';
     document.getElementById('ed-sub').value = '';
     document.getElementById('ed-price').value = '';
-    document.getElementById('editor-heading').innerText = 'Menu, Price & PIN Editor';
-    document.getElementById('ed-save-btn').innerText = '+ Add Item to Menu';
+    const formTitle = document.getElementById('ed-form-title');
+    if (formTitle) formTitle.innerText = 'Add New Item';
+    document.getElementById('editor-heading').innerText = 'Menu & Price Manager';
+    document.getElementById('ed-save-btn').innerText = '+ Add Item';
     document.getElementById('ed-cancel-btn').style.display = 'none';
     renderEditorList();
   }
@@ -3673,7 +2935,7 @@ let __cvgHasDiskData = false;
 
     if (editingTarget) {
       const oldItem = MENU[editingTarget.cat][editingTarget.index];
-      const updatedItem = { id: oldItem.id, name, sub, price, dealType: oldItem.dealType };
+      const updatedItem = { id: oldItem.id, name, sub, price, dealType: oldItem.dealType, hidden: !!oldItem.hidden };
 
       if (editingTarget.cat === newCat) {
         MENU[newCat][editingTarget.index] = updatedItem;
@@ -3684,7 +2946,7 @@ let __cvgHasDiskData = false;
       localStorage.setItem('cvg_menu', JSON.stringify(MENU));
       cancelEditItem();
     } else {
-      MENU[newCat].push({ id: Date.now(), name, sub, price });
+      MENU[newCat].push({ id: Date.now(), name, sub, price, hidden: false });
       localStorage.setItem('cvg_menu', JSON.stringify(MENU));
       document.getElementById('ed-name').value = '';
       document.getElementById('ed-sub').value = '';
@@ -3697,6 +2959,8 @@ let __cvgHasDiskData = false;
   }
 
   function deleteMenuItem(cat, index) {
+    const item = MENU[cat][index];
+    if (!item || !confirm(`Delete "${item.name}" from ${cat}?`)) return;
     if (editingTarget && editingTarget.cat === cat && editingTarget.index === index) {
       cancelEditItem();
     }
@@ -3711,7 +2975,9 @@ let __cvgHasDiskData = false;
       MENU = JSON.parse(JSON.stringify(DEFAULT_MENU));
       localStorage.setItem('cvg_menu', JSON.stringify(MENU));
       currentCategory = Object.keys(MENU)[0];
+      editorFilterCat = 'ALL';
       cancelEditItem();
+      renderEditorCatPills();
       renderCategories();
       renderItems();
     }
