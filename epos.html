@@ -18,6 +18,7 @@
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
+  html { font-size: 16px; }
   body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
   /* Full-Screen PIN Lock Overlay */
@@ -401,6 +402,27 @@
   .hide-btn.is-off { background: #1b5e20; color: #fff; border-color: var(--green-bright); }
   .edit-btn { background: var(--green); color: #fff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
   .del-btn { background: var(--red); color: #fff; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+
+  /* Clean 2-Column Settings & Font Size Modal */
+  .settings-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 820px) { .settings-layout { grid-template-columns: 1fr; } }
+  .settings-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .settings-card h3 { font-size: 0.98rem; color: var(--green-bright); margin: 0 0 2px 0; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .settings-card label { font-size: 0.8rem; font-weight: bold; color: var(--muted); margin-bottom: -6px; }
+  .settings-card input {
+    padding: 9px 11px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--card); color: #fff; font-size: 0.94rem; width: 100%;
+  }
+  .settings-card input:focus { outline: none; border-color: var(--green-bright); }
+  .font-size-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .font-pill {
+    padding: 10px 6px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted); font-weight: bold; font-size: 0.85rem; cursor: pointer; text-align: center;
+  }
+  .font-pill.active { background: var(--green); border-color: var(--green-bright); color: #fff; box-shadow: 0 0 8px rgba(76, 175, 80, 0.35); }
 
   /* 80mm Thermal Receipt, Silent Drawer Pulse, X/Z-Report & Hourly Report Print Formatting */
   #receipt-print, #zreport-print, #hourly-print { display: none; }
@@ -801,50 +823,159 @@
     </div>
   </div>
 </div>
-<!-- Admin Settings Modal -->
+<!-- Clean 2-Column Admin Settings Modal -->
 <div id="settings-modal" class="modal">
-  <div class="modal-content" style="width: 680px;">
-    <h2>Till &amp; Shop Settings</h2>
+  <div class="modal-content" style="width: 980px; max-width: 96vw;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h2 style="margin-bottom:0;">Till &amp; Shop Settings</h2>
+      <span style="font-size:0.85rem; color:var(--muted);">Changes save directly to C:\CVG_Till\till_data.json</span>
+    </div>
 
-    <!-- 1. Shop & Receipt Header Details -->
-    <div class="editor-form">
-      <div style="font-weight:bold; color:var(--green-bright); margin-bottom:4px;">1. Shop &amp; Receipt Details</div>
-      <input type="text" id="set-shop-name" placeholder="Shop Name (e.g. CHICKEN VILLAGE & GRILL)">
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-        <input type="text" id="set-shop-addr1" placeholder="Address Line 1 (e.g. 105 Plaistow Road)">
-        <input type="text" id="set-shop-addr2" placeholder="Address Line 2 (e.g. Plaistow, London E15 3ET)">
+    <div class="settings-layout">
+      <!-- Left Column: Shop Details & Display Font Size -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="settings-card">
+          <h3>1. Shop &amp; Receipt Header Details</h3>
+          <label for="set-shop-name">Shop Name</label>
+          <input type="text" id="set-shop-name" placeholder="CHICKEN VILLAGE & GRILL">
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <div>
+              <label for="set-shop-addr1">Address Line 1</label>
+              <input type="text" id="set-shop-addr1" placeholder="105 Plaistow Road">
+            </div>
+            <div>
+              <label for="set-shop-addr2">Address Line 2</label>
+              <input type="text" id="set-shop-addr2" placeholder="Plaistow, London E15 3ET">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <div>
+              <label for="set-shop-tel">Telephone</label>
+              <input type="text" id="set-shop-tel" placeholder="07944114005">
+            </div>
+            <div>
+              <label for="set-receipt-footer">Receipt Footer Message</label>
+              <input type="text" id="set-receipt-footer" placeholder="Thank you for your order!">
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>2. Till Screen Font Size</h3>
+          <div style="font-size:0.84rem; color:var(--muted);">Tap to preview and scale buttons, menu items, and basket text across the till:</div>
+          <div class="font-size-pills" id="font-size-pills">
+            <button type="button" class="font-pill" data-size="14" onclick="previewTillFontSize(14)">Compact<br><small>90%</small></button>
+            <button type="button" class="font-pill active" data-size="16" onclick="previewTillFontSize(16)">Normal<br><small>100%</small></button>
+            <button type="button" class="font-pill" data-size="18" onclick="previewTillFontSize(18)">Large<br><small>112%</small></button>
+            <button type="button" class="font-pill" data-size="20" onclick="previewTillFontSize(20)">X-Large<br><small>125%</small></button>
+          </div>
+        </div>
       </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-        <input type="text" id="set-shop-tel" placeholder="Telephone (e.g. 07944114005)">
-        <input type="text" id="set-receipt-footer" placeholder="Receipt Footer (e.g. Thank you for your order!)">
+
+      <!-- Right Column: Owner Discount & Admin/Staff PINs -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="settings-card">
+          <h3>3. Owner Discount Button (%)</h3>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="number" id="set-owner-disc" min="1" max="100" step="1" value="10" style="width:95px; text-align:center; font-weight:bold; font-size:1.1rem;">
+            <span style="font-size:0.86rem; color:var(--muted);">Sets the discount percentage on the basket button and printed receipt.</span>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>4. Admin &amp; Staff Login PINs</h3>
+          <div id="settings-users-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px;"></div>
+        </div>
       </div>
     </div>
 
-    <!-- 2. Owner Discount Percentage -->
-    <div class="editor-form">
-      <div style="font-weight:bold; color:var(--green-bright); margin-bottom:4px;">2. Owner Discount Button (%)</div>
-      <div style="display:flex; gap:10px; align-items:center;">
-        <label for="set-owner-disc" style="font-size:0.92rem; color:var(--muted);">Discount Percentage (%):</label>
-        <input type="number" id="set-owner-disc" min="1" max="100" step="1" value="10" style="width:110px; text-align:center; font-weight:bold;">
-        <span style="font-size:0.85rem; color:var(--muted);">Updates the basket discount button &amp; receipt label</span>
+    <!-- Bottom Action Bar -->
+    <div class="modal-actions" style="grid-template-columns: repeat(5, 1fr); margin-top:16px;">
+      <button style="background:var(--green); border:2px solid var(--green-bright);" onclick="saveAllSettings()">Save All Settings</button>
+      <button style="background:#1565c0; border:1px solid #64b5f6;" onclick="updateTillSoftware()">Update Software</button>
+      <button style="background:#00695c;" onclick="testPrinterAndDrawer()">Test Receipt</button>
+      <button style="background:#4e342e;" onclick="downloadUpdatedEPOS()">Backup File</button>
+      <button style="background:var(--red);" onclick="closeSettingsModal()">Close</button>
+    </div>
+  </div>
+</div>
+   <!-- Clean 2-Column Admin Settings Modal -->
+<div id="settings-modal" class="modal">
+  <div class="modal-content" style="width: 980px; max-width: 96vw;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h2 style="margin-bottom:0;">Till &amp; Shop Settings</h2>
+      <span style="font-size:0.85rem; color:var(--muted);">Changes save directly to C:\CVG_Till\till_data.json</span>
+    </div>
+
+    <div class="settings-layout">
+      <!-- Left Column: Shop Details & Display Font Size -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="settings-card">
+          <h3>1. Shop &amp; Receipt Header Details</h3>
+          <label for="set-shop-name">Shop Name</label>
+          <input type="text" id="set-shop-name" placeholder="CHICKEN VILLAGE & GRILL">
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <div>
+              <label for="set-shop-addr1">Address Line 1</label>
+              <input type="text" id="set-shop-addr1" placeholder="105 Plaistow Road">
+            </div>
+            <div>
+              <label for="set-shop-addr2">Address Line 2</label>
+              <input type="text" id="set-shop-addr2" placeholder="Plaistow, London E15 3ET">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <div>
+              <label for="set-shop-tel">Telephone</label>
+              <input type="text" id="set-shop-tel" placeholder="07944114005">
+            </div>
+            <div>
+              <label for="set-receipt-footer">Receipt Footer Message</label>
+              <input type="text" id="set-receipt-footer" placeholder="Thank you for your order!">
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>2. Till Screen Font Size</h3>
+          <div style="font-size:0.84rem; color:var(--muted);">Tap to preview and scale buttons, menu items, and basket text across the till:</div>
+          <div class="font-size-pills" id="font-size-pills">
+            <button type="button" class="font-pill" data-size="14" onclick="previewTillFontSize(14)">Compact<br><small>90%</small></button>
+            <button type="button" class="font-pill active" data-size="16" onclick="previewTillFontSize(16)">Normal<br><small>100%</small></button>
+            <button type="button" class="font-pill" data-size="18" onclick="previewTillFontSize(18)">Large<br><small>112%</small></button>
+            <button type="button" class="font-pill" data-size="20" onclick="previewTillFontSize(20)">X-Large<br><small>125%</small></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Owner Discount & Admin/Staff PINs -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="settings-card">
+          <h3>3. Owner Discount Button (%)</h3>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="number" id="set-owner-disc" min="1" max="100" step="1" value="10" style="width:95px; text-align:center; font-weight:bold; font-size:1.1rem;">
+            <span style="font-size:0.86rem; color:var(--muted);">Sets the discount percentage on the basket button and printed receipt.</span>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>4. Admin &amp; Staff Login PINs</h3>
+          <div id="settings-users-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px;"></div>
+        </div>
       </div>
     </div>
 
-    <!-- 3. Admin & Staff PIN Accounts -->
-    <div class="editor-form">
-      <div style="font-weight:bold; color:var(--green-bright); margin-bottom:4px;">3. Admin &amp; Staff Login PINs</div>
-      <div id="settings-users-grid" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px;"></div>
-    </div>
-
-   <!-- 4. Save All Settings, Quick Hardware Tests & Remote Update -->
-    <div class="modal-actions" style="grid-template-columns: repeat(2, 1fr); margin-bottom:10px;">
-      <button style="background:var(--green); border:1px solid var(--green-bright);" onclick="saveAllSettings()">Save All Settings</button>
-      <button style="background:#1565c0; border:1px solid #64b5f6;" onclick="updateTillSoftware()">Update Till Software</button>
-      <button style="background:#00695c;" onclick="testPrinterAndDrawer()">Test Receipt &amp; Drawer</button>
-      <button style="background:#4e342e;" onclick="downloadUpdatedEPOS()">Backup epos.html</button>
-    </div>
-    <div class="modal-actions" style="grid-template-columns: 1fr;">
-      <button style="background:var(--red);" onclick="closeModal('settings-modal')">Close Settings</button>
+    <!-- Bottom Action Bar -->
+    <div class="modal-actions" style="grid-template-columns: repeat(5, 1fr); margin-top:16px;">
+      <button style="background:var(--green); border:2px solid var(--green-bright);" onclick="saveAllSettings()">Save All Settings</button>
+      <button style="background:#1565c0; border:1px solid #64b5f6;" onclick="updateTillSoftware()">Update Software</button>
+      <button style="background:#00695c;" onclick="testPrinterAndDrawer()">Test Receipt</button>
+      <button style="background:#4e342e;" onclick="downloadUpdatedEPOS()">Backup File</button>
+      <button style="background:var(--red);" onclick="closeSettingsModal()">Close</button>
     </div>
   </div>
 </div>
