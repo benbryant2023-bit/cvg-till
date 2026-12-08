@@ -1818,17 +1818,34 @@ let __cvgHasDiskData = false;
   let activeDealBaseItem = null;
   let activeDealSelections = [];
 
-  // Multi-User Login Logic (1 Admin + 3 Staff)
-  const DEFAULT_USERS = [
-    { id: 'admin', role: 'admin', name: 'Admin', pin: typeof DEFAULT_PIN !== 'undefined' ? DEFAULT_PIN : '2002' },
-    { id: 'staff1', role: 'staff', name: 'Staff 1', pin: '1111' },
-    { id: 'staff2', role: 'staff', name: 'Staff 2', pin: '2222' },
-    { id: 'staff3', role: 'staff', name: 'Staff 3', pin: '3333' }
+  // Multi-User Login & Granular Permissions Logic (1 Admin + 3 Staff)
+  const STAFF_PERMISSIONS_LIST = [
+    { key: 'canReport',   label: 'Daily Report' },
+    { key: 'canMenu',     label: 'Edit Menu' },
+    { key: 'canDiscount', label: 'Owner Discount' },
+    { key: 'canCustom',   label: 'Custom & Clear' },
+    { key: 'canExit',     label: 'Exit Till' }
   ];
 
-  let tillUsers = JSON.parse(localStorage.getItem('cvg_users') || 'null') || JSON.parse(JSON.stringify(DEFAULT_USERS));
+  const DEFAULT_USERS = [
+    { id: 'admin',  role: 'admin', name: 'Admin',   pin: typeof DEFAULT_PIN !== 'undefined' ? DEFAULT_PIN : '2002', perms: { canReport: true, canMenu: true, canDiscount: true, canCustom: true, canExit: true } },
+    { id: 'staff1', role: 'staff', name: 'Staff 1', pin: '1111', perms: { canReport: false, canMenu: false, canDiscount: false, canCustom: true, canExit: false } },
+    { id: 'staff2', role: 'staff', name: 'Staff 2', pin: '2222', perms: { canReport: false, canMenu: false, canDiscount: false, canCustom: true, canExit: false } },
+    { id: 'staff3', role: 'staff', name: 'Staff 3', pin: '3333', perms: { canReport: false, canMenu: false, canDiscount: false, canCustom: false, canExit: false } }
+  ];
+
+  let tillUsers = (JSON.parse(localStorage.getItem('cvg_users') || 'null') || JSON.parse(JSON.stringify(DEFAULT_USERS))).map((u, idx) => {
+    const fallbackPerms = DEFAULT_USERS[idx] ? DEFAULT_USERS[idx].perms : { canReport: false, canMenu: false, canDiscount: false, canCustom: true, canExit: false };
+    return { ...u, perms: Object.assign({}, fallbackPerms, u.perms || {}) };
+  });
   let currentUser = null;
   let enteredPin = "";
+
+  function hasPermission(permKey) {
+    if (!currentUser) return false;
+    if (currentUser.role === 'admin') return true;
+    return !!(currentUser.perms && currentUser.perms[permKey]);
+  }
 
   function applyRolePermissions() {
     const isAdmin = currentUser && currentUser.role === 'admin';
@@ -1836,10 +1853,26 @@ let __cvgHasDiskData = false;
     if (badge) {
       badge.innerText = currentUser ? `${currentUser.name} (${currentUser.role.toUpperCase()})` : 'Not Logged In';
     }
-    ['btn-admin-menu', 'btn-admin-settings', 'btn-admin-report', 'btn-admin-exit'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = isAdmin ? 'inline-block' : 'none';
-    });
+
+    // Header buttons controlled by role / user permissions
+    const btnSettings = document.getElementById('btn-admin-settings');
+    if (btnSettings) btnSettings.style.display = isAdmin ? 'inline-block' : 'none';
+
+    const btnMenu = document.getElementById('btn-admin-menu');
+    if (btnMenu) btnMenu.style.display = hasPermission('canMenu') ? 'inline-block' : 'none';
+
+    const btnReport = document.getElementById('btn-admin-report');
+    if (btnReport) btnReport.style.display = hasPermission('canReport') ? 'inline-block' : 'none';
+
+    const btnExit = document.getElementById('btn-admin-exit');
+    if (btnExit) btnExit.style.display = hasPermission('canExit') ? 'inline-block' : 'none';
+
+    // Basket buttons controlled by user permissions
+    const customBtn = document.querySelector('.tool-btn.custom');
+    if (customBtn) customBtn.style.display = hasPermission('canCustom') ? 'inline-block' : 'none';
+
+    const clearBtn = document.querySelector('.pay-btn.btn-clear');
+    if (clearBtn) clearBtn.style.display = hasPermission('canCustom') ? 'block' : 'none';
   }
 
   function updatePinDots() {
@@ -1888,47 +1921,6 @@ let __cvgHasDiskData = false;
     document.getElementById('login-error').innerText = "";
     updatePinDots();
     document.getElementById('login-screen').style.display = 'flex';
-  }
-
-  function renderUserAccountsEditor() {
-    const container = document.getElementById('user-accounts-editor');
-    if (!container) return;
-    container.innerHTML = tillUsers.map((u, idx) => `
-      <div style="background: var(--card); border: 1px solid var(--border); padding: 8px; border-radius: 6px; display: flex; flex-direction: column; gap: 5px;">
-        <span style="font-size: 0.75rem; font-weight: bold; color: ${u.role === 'admin' ? '#ffb74d' : 'var(--green-bright)'};">${u.role === 'admin' ? 'ADMIN' : 'STAFF ' + idx}</span>
-        <input type="text" id="ed-uname-${idx}" value="${u.name}" placeholder="Name" style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: #fff; font-size: 0.9rem;">
-        <input type="text" id="ed-upin-${idx}" value="${u.pin}" maxlength="4" pattern="[0-9]*" inputmode="numeric" placeholder="4-Digit PIN" style="padding: 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: #fff; font-size: 0.95rem; font-weight: bold; text-align: center;">
-      </div>
-    `).join('');
-  }
-
-  function saveAllUserAccounts() {
-    const updated = [];
-    const seenPins = new Set();
-    for (let i = 0; i < tillUsers.length; i++) {
-      const nameEl = document.getElementById(`ed-uname-${i}`);
-      const pinEl = document.getElementById(`ed-upin-${i}`);
-      if (!nameEl || !pinEl) return;
-      const name = nameEl.value.trim() || tillUsers[i].name;
-      const pin = pinEl.value.trim();
-      if (!/^\d{4}$/.test(pin)) {
-        alert(`Please enter a valid 4-digit PIN for ${name}.`);
-        return;
-      }
-      if (seenPins.has(pin)) {
-        alert(`Duplicate PIN (${pin}) detected — each user must have a unique 4-digit PIN.`);
-        return;
-      }
-      seenPins.add(pin);
-      updated.push({ ...tillUsers[i], name, pin });
-    }
-    tillUsers = updated;
-    localStorage.setItem('cvg_users', JSON.stringify(tillUsers));
-    if (currentUser) {
-      currentUser = tillUsers.find(u => u.id === currentUser.id) || currentUser;
-      applyRolePermissions();
-    }
-    alert("Admin & Staff names and PINs saved to till_data.json!");
   }
 
   // Shop & Till Settings (Saved to localStorage & C:\CVG_Till\till_data.json)
@@ -2008,13 +2000,27 @@ let __cvgHasDiskData = false;
     document.getElementById('set-owner-disc').value = shopSettings.ownerDiscountPct;
 
     const grid = document.getElementById('settings-users-grid');
-    grid.innerHTML = tillUsers.map((u, idx) => `
-      <div style="background: var(--card); border: 1px solid var(--border); padding: 9px; border-radius: 6px; display: flex; flex-direction: column; gap: 5px;">
-        <span style="font-size: 0.78rem; font-weight: bold; color: ${u.role === 'admin' ? '#ffb74d' : 'var(--green-bright)'};">${u.role === 'admin' ? 'ADMIN ACCOUNT' : 'STAFF ' + idx}</span>
-        <input type="text" id="set-uname-${idx}" value="${u.name}" placeholder="Name">
-        <input type="text" id="set-upin-${idx}" value="${u.pin}" maxlength="4" pattern="[0-9]*" inputmode="numeric" placeholder="4-Digit PIN" style="text-align:center; font-weight:bold;">
-      </div>
-    `).join('');
+    grid.innerHTML = tillUsers.map((u, idx) => {
+      const permsHtml = u.role === 'admin'
+        ? `<div style="font-size:0.76rem; color:var(--green-bright); font-weight:bold; margin-top:4px;">✓ Full Access to All Features</div>`
+        : `<div style="display:flex; flex-direction:column; gap:4px; margin-top:4px; padding-top:5px; border-top:1px dashed var(--border);">
+            ${STAFF_PERMISSIONS_LIST.map(p => `
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--text); font-weight:600; cursor:pointer; margin:0;">
+                <input type="checkbox" id="set-uperm-${idx}-${p.key}" ${u.perms && u.perms[p.key] ? 'checked' : ''} style="width:15px; height:15px; accent-color:var(--green); cursor:pointer;">
+                <span>${p.label}</span>
+              </label>
+            `).join('')}
+          </div>`;
+
+      return `
+        <div style="background: var(--card); border: 1px solid var(--border); padding: 9px; border-radius: 6px; display: flex; flex-direction: column; gap: 5px;">
+          <span style="font-size: 0.78rem; font-weight: bold; color: ${u.role === 'admin' ? '#e65100' : 'var(--green-bright)'};">${u.role === 'admin' ? 'ADMIN ACCOUNT' : 'STAFF ' + idx}</span>
+          <input type="text" id="set-uname-${idx}" value="${u.name}" placeholder="Name">
+          <input type="text" id="set-upin-${idx}" value="${u.pin}" maxlength="4" pattern="[0-9]*" inputmode="numeric" placeholder="4-Digit PIN" style="text-align:center; font-weight:bold;">
+          ${permsHtml}
+        </div>
+      `;
+    }).join('');
 
     document.getElementById('settings-modal').style.display = 'flex';
   }
@@ -2034,7 +2040,18 @@ let __cvgHasDiskData = false;
         return;
       }
       seenPins.add(pin);
-      updatedUsers.push({ ...tillUsers[i], name, pin });
+
+      const perms = {};
+      if (tillUsers[i].role === 'admin') {
+        STAFF_PERMISSIONS_LIST.forEach(p => { perms[p.key] = true; });
+      } else {
+        STAFF_PERMISSIONS_LIST.forEach(p => {
+          const cb = document.getElementById(`set-uperm-${i}-${p.key}`);
+          perms[p.key] = cb ? cb.checked : false;
+        });
+      }
+
+      updatedUsers.push({ ...tillUsers[i], name, pin, perms });
     }
 
     const discPct = parseInt(document.getElementById('set-owner-disc').value, 10);
@@ -2064,7 +2081,7 @@ let __cvgHasDiskData = false;
 
     applyShopSettings();
     renderBasket();
-    alert("All Shop Settings, Font Size, Discount %, and Staff PINs saved!");
+    alert("All Shop Settings, Font Size, Discount %, Staff PINs & Permissions saved!");
   }
 
   function testPrinterAndDrawer() {
@@ -2526,7 +2543,7 @@ let __cvgHasDiskData = false;
       dealChoices: [...activeDealSelections]
     };
 
-    addToBasket(customDealItem);
+addToBasket(customDealItem);
     closeModal('deal-picker-modal');
   }
 
@@ -2538,8 +2555,21 @@ let __cvgHasDiskData = false;
   function showTillChangeBanner(change, tendered, total) {
     if (changeBannerTimer) clearTimeout(changeBannerTimer);
     const banner = document.getElementById('till-change-banner');
+    banner.querySelector('.lbl').innerText = 'LAST ORDER COMPLETED — CHANGE DUE';
     document.getElementById('till-change-amt').innerText = `£${change.toFixed(2)}`;
     document.getElementById('till-change-sub').innerText = `Cash Tendered: £${tendered.toFixed(2)} • Total: £${total.toFixed(2)}`;
+    banner.style.display = 'block';
+    changeBannerTimer = setTimeout(() => {
+      banner.style.display = 'none';
+    }, 7000);
+  }
+
+  function showTillCardPaidBanner(orderNum, total) {
+    if (changeBannerTimer) clearTimeout(changeBannerTimer);
+    const banner = document.getElementById('till-change-banner');
+    banner.querySelector('.lbl').innerText = `ORDER #${orderNum} — CARD PAYMENT DONE ✓`;
+    document.getElementById('till-change-amt').innerText = `PAID £${total.toFixed(2)}`;
+    document.getElementById('till-change-sub').innerText = 'Paid by Card • Ready for Next Order';
     banner.style.display = 'block';
     changeBannerTimer = setTimeout(() => {
       banner.style.display = 'none';
@@ -2909,7 +2939,7 @@ let __cvgHasDiskData = false;
     if (cashDetails) {
       showTillChangeBanner(cashDetails.change, cashDetails.tendered, total);
     } else {
-      hideChangeBannerNow();
+      showTillCardPaidBanner(completedOrder, total);
     }
 
     salesHistory.push(saleRecord);
@@ -2990,6 +3020,7 @@ let __cvgHasDiskData = false;
     receiptEl.classList.remove('drawer-pulse');
     window.print();
   }
+
  // Clean 2-Column Menu & Price Editor
   let editingTarget = null;
   let editorFilterCat = 'ALL';
