@@ -5,16 +5,16 @@
 <title>Chicken Village &amp; Grill — Dual Screen EPOS</title>
 <style>
   :root {
-    --bg: #140808;
-    --panel: #220d0d;
-    --card: #2d1212;
+    --bg: #eef1f5;
+    --panel: #ffffff;
+    --card: #f8fafc;
     --red: #c62828;
-    --red-bright: #e53935;
+    --red-bright: #d32f2f;
     --green: #2e7d32;
-    --green-bright: #4caf50;
-    --text: #ffffff;
-    --muted: #d0b8b8;
-    --border: #4a1c1c;
+    --green-bright: #1b8a2e;
+    --text: #182026;
+    --muted: #52606d;
+    --border: #cbd2d9;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
@@ -424,6 +424,67 @@
   }
   .font-pill.active { background: var(--green); border-color: var(--green-bright); color: #fff; box-shadow: 0 0 8px rgba(76, 175, 80, 0.35); }
 
+  /* Keep Customer-Facing Display (Screen 2) in Original Dark Theme */
+  #customer-view {
+    --bg: #140808;
+    --panel: #220d0d;
+    --card: #2d1212;
+    --red: #c62828;
+    --red-bright: #e53935;
+    --green: #2e7d32;
+    --green-bright: #4caf50;
+    --text: #ffffff;
+    --muted: #d0b8b8;
+    --border: #4a1c1c;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* Light Theme Contrast Adjustments for Cashier Till & Modals */
+  #login-screen {
+    background: radial-gradient(circle at center, #ffffff 0%, #dfe6ee 100%);
+  }
+  .login-box { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); }
+  .login-box h1 { color: #182026; }
+  .pin-btn { color: #182026; background: #f1f5f9; }
+  .pin-btn:active { background: #e2e8f0; }
+  .pin-btn.pin-clear, .pin-btn.pin-enter { color: #ffffff; }
+  #login-error { color: #c62828; }
+
+  .item-btn { box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06); }
+  .item-btn:active { background: #e2e8f0; }
+  .cat-btn.active { color: #ffffff; }
+
+  .tool-btn { color: #182026; background: #f1f5f9; }
+  .tool-btn.owner-disc { color: #c62828; }
+  .tool-btn.recall-active, .tool-btn.owner-disc-active { color: #ffffff; }
+
+  #till-change-banner { background: #e8f5e9; }
+  #till-change-banner .lbl { color: #1b5e20; }
+  #till-change-banner .amt { color: #182026; }
+
+  .key-btn { color: #182026; background: #f1f5f9; }
+  .key-btn:active { background: #e2e8f0; }
+  .key-btn.clear-key { color: #ffffff; }
+
+  .deal-opt-btn { color: #182026; }
+  .deal-opt-btn.selected { background: #e8f5e9; }
+
+  .custom-name-input,
+  .editor-form input,
+  .editor-form select,
+  .editor-search-bar,
+  .settings-card input,
+  .quick-price-input {
+    color: #182026;
+    background: #ffffff;
+  }
+
+  .move-btn { background: #e2e8f0; color: #182026; }
+  .hide-btn { background: #fff3e0; color: #e65100; border-color: #ffb74d; }
+  .hide-btn.is-off { background: #2e7d32; color: #ffffff; }
+  .rep-breakdown-row { border-bottom-color: #e2e8f0; }
+
   /* 80mm Thermal Receipt, Silent Drawer Pulse, X/Z-Report & Hourly Report Print Formatting */
   #receipt-print, #zreport-print, #hourly-print { display: none; }
   @media print {
@@ -548,7 +609,7 @@
 
     <div class="basket-items" id="basket-items"></div>
     <div class="totals">
-      <div id="basket-discount-row" style="display:none; justify-content:space-between; font-size:1rem; font-weight:bold; color:#ff8a80; margin-bottom:6px;">
+      <div id="basket-discount-row" style="display:none; justify-content:space-between; font-size:1rem; font-weight:bold; color:var(--red); margin-bottom:6px;">
         <span>Owner Discount (10% OFF)</span>
         <span id="basket-discount-amt">-£0.00</span>
       </div>
@@ -650,7 +711,7 @@
     <h2>Cash Payment</h2>
     <div class="cash-summary">
       <div class="cash-line"><span>Order Total:</span><strong id="kp-total">£25.48</strong></div>
-      <div class="cash-line"><span>Cash Tendered:</span><strong id="kp-tendered" style="color:#fff;">£0.00</strong></div>
+      <div class="cash-line"><span>Cash Tendered:</span><strong id="kp-tendered" style="color:var(--text);">£0.00</strong></div>
       <div class="cash-line big"><span>CHANGE DUE:</span><span id="kp-change">£0.00</span></div>
     </div>
 
