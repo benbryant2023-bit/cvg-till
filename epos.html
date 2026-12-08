@@ -1575,6 +1575,44 @@ let __cvgHasDiskData = false;
       "sub": "With Small Chips",
       "price": 2.5
     }
+{
+      "id": 806,
+      "name": "Kids 1 Pc Chicken & Small Chips",
+      "sub": "With Small Chips",
+      "price": 2.5
+    }
+  ],
+    "Family Meals": [
+    {
+      "id": 901,
+      "name": "Mini Family Bucket",
+      "sub": "6 Pcs Chicken, 4 Spicy Wings, 2 Reg Fries",
+      "price": 10.99
+    },
+    {
+      "id": 902,
+      "name": "Large Family Bucket",
+      "sub": "8 Pcs Chicken, 8 Wings, 4 Reg Fries, Large Bottle Drink, 1 Coleslaw",
+      "price": 22.99
+    },
+    {
+      "id": 903,
+      "name": "X Large Family Bucket",
+      "sub": "12 Pcs Chicken, 8 Wings, 4 Reg Fries, Large Bottle Drink, 1 Coleslaw",
+      "price": 25.99
+    },
+    {
+      "id": 904,
+      "name": "Large Variety Family Meals",
+      "sub": "6 Pcs Chicken, 6 Wings, 4 Reg Fries, 2 Strips, Large Bottle Drink",
+      "price": 21.99
+    },
+    {
+      "id": 905,
+      "name": "X Large Variety Family Meals",
+      "sub": "8 Pcs Chicken, 6 Wings, 6 Reg Fries, 2 Strip Burgers, Large Bottle Drink",
+      "price": 29.99
+    }
   ]
 };
  /*__MENU_DATA_END__*/
@@ -2223,7 +2261,7 @@ let __cvgHasDiskData = false;
     }
   }
 
-// Till Logic & Auto-Migration for Wraps Tab, Kids Meal Tab + Deal Pop-Ups
+// Till Logic & Auto-Migration for Wraps Tab, Kids Meal Tab, Family Meals Tab + Deal Pop-Ups
   function loadAndUpgradeMenu() {
     let saved = JSON.parse(localStorage.getItem('cvg_menu'));
     if (!saved) return JSON.parse(JSON.stringify(DEFAULT_MENU));
@@ -2258,6 +2296,20 @@ let __cvgHasDiskData = false;
       menuChanged = true;
     }
 
+    if (DEFAULT_MENU["Family Meals"]) {
+      if (!saved["Family Meals"]) {
+        saved["Family Meals"] = [];
+        menuChanged = true;
+      }
+      const existingNames = new Set(saved["Family Meals"].map(i => (i.name || '').trim().toLowerCase()));
+      DEFAULT_MENU["Family Meals"].forEach(item => {
+        if (!existingNames.has(item.name.trim().toLowerCase())) {
+          saved["Family Meals"].push(JSON.parse(JSON.stringify(item)));
+          menuChanged = true;
+        }
+      });
+    }
+
     Object.keys(saved).forEach(cat => {
       saved[cat].forEach(item => {
         const lower = (item.name || '').toLowerCase();
@@ -2272,7 +2324,6 @@ let __cvgHasDiskData = false;
 
     return saved;
   }
-
   let MENU = loadAndUpgradeMenu();
   let currentCategory = Object.keys(MENU)[0];
   let basket = [];
@@ -3375,7 +3426,48 @@ let __cvgHasDiskData = false;
       addStockCount(stockMap, 'Regular Chips', 1 * qty);
       return;
     }
-// Kids Meal Poster Items
+
+    // Family Meals Poster Items
+    if (n === 'mini family bucket') {
+      addStockCount(stockMap, 'Chicken Pieces', 6 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 4 * qty);
+      addStockCount(stockMap, 'Regular Chips', 2 * qty);
+      return;
+    }
+    if (n === 'large family bucket') {
+      addStockCount(stockMap, 'Chicken Pieces', 8 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 8 * qty);
+      addStockCount(stockMap, 'Regular Chips', 4 * qty);
+      addStockCount(stockMap, '1.5 Ltr Bottle Drinks', 1 * qty);
+      addStockCount(stockMap, 'Small Coleslaw', 1 * qty);
+      return;
+    }
+    if (n === 'x large family bucket') {
+      addStockCount(stockMap, 'Chicken Pieces', 12 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 8 * qty);
+      addStockCount(stockMap, 'Regular Chips', 4 * qty);
+      addStockCount(stockMap, '1.5 Ltr Bottle Drinks', 1 * qty);
+      addStockCount(stockMap, 'Small Coleslaw', 1 * qty);
+      return;
+    }
+    if (n === 'large variety family meals') {
+      addStockCount(stockMap, 'Chicken Pieces', 6 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 6 * qty);
+      addStockCount(stockMap, 'Regular Chips', 4 * qty);
+      addStockCount(stockMap, 'Chicken Strips', 2 * qty);
+      addStockCount(stockMap, '1.5 Ltr Bottle Drinks', 1 * qty);
+      return;
+    }
+    if (n === 'x large variety family meals') {
+      addStockCount(stockMap, 'Chicken Pieces', 8 * qty);
+      addStockCount(stockMap, 'Spicy Wings', 6 * qty);
+      addStockCount(stockMap, 'Regular Chips', 6 * qty);
+      addStockCount(stockMap, 'Mini Strip Burgers', 2 * qty);
+      addStockCount(stockMap, '1.5 Ltr Bottle Drinks', 1 * qty);
+      return;
+    }
+
+    // Kids Meal Poster Items
     if (n.startsWith('kids ')) {
       if (n.includes('cheese burger')) {
         addStockCount(stockMap, 'Cheese Burgers', 1 * qty);
@@ -3438,7 +3530,7 @@ let __cvgHasDiskData = false;
       return;
     }
 
-   // 6. Individual Sides, Chips & Add-Ons
+    // 6. Individual Sides, Chips & Add-Ons
     if (n === 'small chips' || n === '+ add chips to offer') { addStockCount(stockMap, 'Regular Chips', 1 * qty); return; }
     if (n === 'large chips') { addStockCount(stockMap, 'Large Chips', 1 * qty); return; }
     if (n.includes('fat chips (small')) { addStockCount(stockMap, 'Fat Chips (Small/Med)', 1 * qty); return; }
