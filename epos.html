@@ -2114,6 +2114,10 @@ let __cvgHasDiskData = false;
 
 // Exit Till Function (Saves to till_data.json & Closes Both Screens Without Downloading)
   function exitTillApp() {
+    if (!hasPermission('canExit')) {
+      alert("You do not have permission to exit the till.");
+      return;
+    }
     if (confirm("Close the till and shut down both screens? (All data is already saved to till_data.json)")) {
       isTillOpen = false;
       localStorage.setItem('cvg_till_open', 'false');
@@ -2141,7 +2145,9 @@ let __cvgHasDiskData = false;
         window.close();
       }, 400);
     }
-  }  // Dual-Screen Sync & Till Open/Closed State
+  }
+
+  // Dual-Screen Sync & Till Open/Closed State
   let screenSync = null;
   try { screenSync = new BroadcastChannel('cvg_dual_screen'); } catch (e) {}
   let isTillOpen = localStorage.getItem('cvg_till_open') !== 'false';
@@ -2623,7 +2629,7 @@ addToBasket(customDealItem);
   function toggleOwnerDiscount() {
     const pct = shopSettings.ownerDiscountPct || 10;
     if (!ownerDiscountActive) {
-      if (!currentUser || currentUser.role !== 'admin') {
+      if (!hasPermission('canDiscount')) {
         const adminUser = tillUsers.find(u => u.role === 'admin') || tillUsers[0];
         const entered = prompt(`Owner Discount (${pct}% OFF) — Enter Admin PIN:`);
         if (entered === null) return;
@@ -3021,13 +3027,13 @@ addToBasket(customDealItem);
     window.print();
   }
 
- // Clean 2-Column Menu & Price Editor
+// Clean 2-Column Menu & Price Editor
   let editingTarget = null;
   let editorFilterCat = 'ALL';
 
   function openEditor() {
-    if (!currentUser || currentUser.role !== 'admin') {
-      alert("Admin PIN required to edit the menu.");
+    if (!hasPermission('canMenu')) {
+      alert("You do not have permission to edit the menu.");
       return;
     }
     const catSelect = document.getElementById('ed-cat');
@@ -3691,8 +3697,8 @@ addToBasket(customDealItem);
   }
 
   function openReport() {
-    if (!currentUser || currentUser.role !== 'admin') {
-      alert("Admin PIN required to view Daily Reports.");
+    if (!hasPermission('canReport')) {
+      alert("You do not have permission to view Daily Reports.");
       return;
     }
     const totals = getDailyTotals();
