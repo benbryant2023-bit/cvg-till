@@ -607,7 +607,7 @@
       <div class="sub" id="till-change-sub">Cash Tendered: £0.00 • Total: £0.00</div>
     </div>
 
-    <div class="basket-items" id="basket-items"></div>
+   <div class="basket-items" id="basket-items"></div>
     <div class="totals">
       <div id="basket-discount-row" style="display:none; justify-content:space-between; font-size:1rem; font-weight:bold; color:var(--red); margin-bottom:6px;">
         <span>Owner Discount (10% OFF)</span>
@@ -620,9 +620,45 @@
       <div class="pay-buttons">
         <button class="pay-btn btn-cash" onclick="openCashKeypad()">CASH PAID</button>
         <button class="pay-btn btn-card" onclick="checkout('CARD')">CARD PAID</button>
+        <button class="pay-btn" style="background:#0284c7; color:#fff;" onclick="openSplitPayModal()">SPLIT PAY</button>
         <button class="pay-btn btn-clear" onclick="clearBasket()">Clear Basket</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Split Payment Modal (Cash + Card) -->
+<div id="split-pay-modal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center;">
+  <div style="background:var(--card); color:var(--text); border:2px solid var(--border); border-radius:12px; padding:22px; width:92%; max-width:420px; box-shadow:0 12px 30px rgba(0,0,0,0.4);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:1.3rem;">Split Payment (Cash + Card)</h2>
+      <button onclick="closeModal('split-pay-modal')" style="background:var(--red); color:#fff; border:none; border-radius:6px; padding:6px 12px; font-weight:bold; cursor:pointer;">✕</button>
+    </div>
+
+    <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:14px; text-align:center;">
+      <div style="font-size:0.85rem; color:var(--muted);">ORDER TOTAL DUE</div>
+      <div id="split-total-due" style="font-size:2rem; font-weight:800; color:var(--green-bright);">£0.00</div>
+    </div>
+
+    <label style="display:block; font-weight:bold; margin-bottom:6px;">1. Enter Cash Amount Paid (£):</label>
+    <input type="number" step="0.01" min="0.01" id="split-cash-input" oninput="updateSplitPreview()" placeholder="0.00"
+      style="width:100%; box-sizing:border-box; padding:12px; font-size:1.3rem; font-weight:bold; border-radius:8px; border:2px solid var(--border); background:var(--bg); color:var(--text); margin-bottom:10px;">
+
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button type="button" onclick="setSplitQuickCash(5)" style="flex:1; padding:8px; font-weight:bold; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer;">£5</button>
+      <button type="button" onclick="setSplitQuickCash(10)" style="flex:1; padding:8px; font-weight:bold; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer;">£10</button>
+      <button type="button" onclick="setSplitQuickCash(20)" style="flex:1; padding:8px; font-weight:bold; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer;">£20</button>
+      <button type="button" onclick="setSplitHalf()" style="flex:1; padding:8px; font-weight:bold; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer;">50 / 50</button>
+    </div>
+
+    <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:bold;">2. Remaining Balance on Card:</span>
+      <span id="split-card-due" style="font-size:1.4rem; font-weight:800; color:#0284c7;">£0.00</span>
+    </div>
+
+    <button id="btn-confirm-split" onclick="confirmSplitPayment()" style="width:100%; padding:14px; font-size:1.1rem; font-weight:bold; background:var(--green); color:#fff; border:none; border-radius:8px; cursor:pointer;">
+      COMPLETE SPLIT PAYMENT ✓
+    </button>
   </div>
 </div>
 
@@ -2856,7 +2892,9 @@ addToBasket(customDealItem);
     document.getElementById('r-order').innerText = `Order #${sale.order}`;
     document.getElementById('r-date').innerText = sale.time;
     document.getElementById('r-total').innerText = `£${sale.total.toFixed(2)}`;
-    document.getElementById('r-method').innerText = sale.method;
+    document.getElementById('r-method').innerText = (sale.method === 'SPLIT' && sale.splitDetails)
+      ? `SPLIT (Cash £${sale.splitDetails.cash.toFixed(2)} + Card £${sale.splitDetails.card.toFixed(2)})`
+      : sale.method;
 
     const subRow = document.getElementById('r-subtotal-row');
     const discRow = document.getElementById('r-discount-row');
@@ -3666,14 +3704,20 @@ addToBasket(customDealItem);
     return match ? parseInt(match[1], 10) : 0;
   }
 
-  function getDailyTotals() {
+function getDailyTotals() {
     let cash = 0, card = 0;
     const hourMap = {};
     const stockCounts = {};
 
     salesHistory.forEach(s => {
-      if (s.method === 'CASH') cash += s.total;
-      else card += s.total;
+      if (s.method === 'CASH') {
+        cash += s.total;
+      } else if (s.method === 'SPLIT' && s.splitDetails) {
+        cash += s.splitDetails.cash || 0;
+        card += s.splitDetails.card || 0;
+      } else {
+        card += s.total;
+      }
 
       const hr = extractSaleHour(s);
       if (!hourMap[hr]) {
