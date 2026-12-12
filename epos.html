@@ -600,6 +600,16 @@
       <button class="tool-btn owner-disc" id="owner-disc-btn" onclick="toggleOwnerDiscount()">Owner 10%</button>
     </div>
 
+<!-- Automatic End-of-Day Reset Reminder Banner -->
+    <div id="eod-reminder-banner" style="display:none; background:#fff3cd; border:2px solid #f59e0b; border-radius:10px; padding:12px; margin-bottom:10px; color:#182026;">
+      <div style="font-weight:800; font-size:0.95rem; color:#b45309; margin-bottom:4px;">⚠️ Previous Shift Still Open (<span id="eod-old-date">Yesterday</span>)</div>
+      <div id="eod-reminder-sub" style="font-size:0.84rem; margin-bottom:8px;">You have unclosed orders from an earlier day.</div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" onclick="runEodResetFromBanner()" style="flex:1; padding:8px 10px; background:var(--green); color:#fff; border:none; border-radius:6px; font-weight:bold; font-size:0.84rem; cursor:pointer;">Print Z-Report &amp; Start Today</button>
+        <button type="button" onclick="dismissEodBanner()" style="padding:8px 10px; background:#64748b; color:#fff; border:none; border-radius:6px; font-weight:bold; font-size:0.84rem; cursor:pointer;">Dismiss</button>
+      </div>
+    </div>
+
     <!-- 7-Second Change Due Banner -->
     <div id="till-change-banner" style="display: none;">
       <div class="lbl">LAST ORDER COMPLETED — CHANGE DUE</div>
@@ -767,6 +777,25 @@
   </div>
 </div>
 
+<!-- Partial Item Refund Modal -->
+<div class="modal" id="partial-refund-modal" style="display: none; z-index: 360;">
+  <div class="modal-content" style="width: 500px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 style="margin:0;" id="pr-modal-title">Partial Refund — Order #101</h2>
+      <button onclick="closeModal('partial-refund-modal')" style="background:var(--red); color:#fff; border:none; border-radius:6px; padding:6px 12px; font-weight:bold; cursor:pointer;">✕</button>
+    </div>
+    <div style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;">Select the quantity of each item to refund:</div>
+    <div id="pr-items-list" style="max-height:46vh; overflow-y:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:12px;"></div>
+    <div class="cash-summary" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <span style="font-weight:bold; font-size:1.05rem;">Total Partial Refund:</span>
+      <strong id="pr-refund-total" style="font-size:1.5rem; color:var(--red);">£0.00</strong>
+    </div>
+    <div class="modal-actions" style="grid-template-columns: 1.5fr 0.5fr;">
+      <button style="background: #d97706; border: 2px solid #f59e0b;" onclick="confirmPartialRefund()">ISSUE PARTIAL REFUND ✓</button>
+      <button style="background: var(--red);" onclick="closeModal('partial-refund-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
 <!-- Cash Tendered & Keypad Modal -->
 <div class="modal" id="cash-modal" style="display: none;">
   <div class="modal-content" style="width: 460px;">
@@ -1960,7 +1989,7 @@ let __cvgHasDiskData = false;
     updatePinDots();
   }
 
-  function verifyPin() {
+function verifyPin() {
     const matched = tillUsers.find(u => u.pin === enteredPin);
     if (matched) {
       currentUser = matched;
@@ -1969,6 +1998,7 @@ let __cvgHasDiskData = false;
       enteredPin = "";
       updatePinDots();
       requestFullScreenSafe();
+      checkBusinessDateReminder();
     } else {
       document.getElementById('login-error').innerText = "Incorrect PIN — Try Again";
       enteredPin = "";
@@ -2472,7 +2502,7 @@ let __cvgHasDiskData = false;
   let salesHistory = JSON.parse(localStorage.getItem('cvg_sales') || '[]');
   let orderCounter = parseInt(localStorage.getItem('cvg_order_num') || '101');
 
-  function init() {
+function init() {
     document.getElementById('order-number').innerText = `Order #${orderCounter}`;
     updateTillStatusButton();
     updatePrinterToggleButton();
@@ -2481,6 +2511,7 @@ let __cvgHasDiskData = false;
     renderCategories();
     renderItems();
     renderBasket();
+    checkBusinessDateReminder();
     checkAutoCustomerMode();
     requestFullScreenSafe();
   }
@@ -3125,7 +3156,7 @@ addToBasket(customDealItem);
     window.print();
   }
 
-  // Upgraded Order History: Search, Filter, Itemized Breakdown, Refund, Void & Reprint
+  // Upgraded Order History: Search, Filter, Itemized Breakdown, Full & Partial Refund, Void & Reprint
   let historyFilterMethod = 'ALL';
 
   function openOrderHistoryModal() {
@@ -3163,7 +3194,7 @@ addToBasket(customDealItem);
     for (let i = salesHistory.length - 1; i >= 0; i--) {
       const sale = salesHistory[i];
       if (historyFilterMethod === 'REFUNDED') {
-        if (!sale.refunded) continue;
+        if (!sale.refunded && !(Array.isArray(sale.partialRefunds) && sale.partialRefunds.length > 0)) continue;
       } else if (historyFilterMethod !== 'ALL') {
         if (sale.method !== historyFilterMethod || sale.refunded) continue;
       }
@@ -3191,13 +3222,16 @@ addToBasket(customDealItem);
 
       const itemsHtml = (sale.items || []).map(it => {
         const lineTotal = ((it.price || 0) * (it.qty || 1)).toFixed(2);
+        const refTag = it.refundedQty > 0
+          ? `<span style="color:#d97706; font-size:0.78rem; font-weight:bold; margin-left:6px;">(Refunded ${it.refundedQty})</span>`
+          : '';
         const subLine = it.sub
           ? `<div style="font-size:0.78rem; color:var(--muted); padding-left:18px;">↳ ${it.sub}</div>`
           : '';
         return `
           <div style="padding:3px 0; border-bottom:1px dashed var(--border);">
             <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--text);">
-              <span><strong>${it.qty}x</strong> ${it.name}</span>
+              <span><strong>${it.qty}x</strong> ${it.name}${refTag}</span>
               <span style="font-weight:600;">£${lineTotal}</span>
             </div>
             ${subLine}
@@ -3205,10 +3239,15 @@ addToBasket(customDealItem);
         `;
       }).join('');
 
+      const partialRefundTotal = Array.isArray(sale.partialRefunds)
+        ? sale.partialRefunds.reduce((s, r) => s + (r.amount || 0), 0)
+        : 0;
+
       const extrasHtml = [
         sale.discount > 0 ? `<div style="font-size:0.8rem; color:var(--red); font-weight:bold; margin-top:4px;">Owner Discount: -£${sale.discount.toFixed(2)}</div>` : '',
         sale.cashDetails ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:3px;">Cash Tendered: £${sale.cashDetails.tendered.toFixed(2)} • Change: £${sale.cashDetails.change.toFixed(2)}</div>` : '',
-        sale.splitDetails ? `<div style="font-size:0.8rem; color:#0284c7; font-weight:bold; margin-top:3px;">Split Payment: Cash £${sale.splitDetails.cash.toFixed(2)} + Card £${sale.splitDetails.card.toFixed(2)}</div>` : ''
+        sale.splitDetails ? `<div style="font-size:0.8rem; color:#0284c7; font-weight:bold; margin-top:3px;">Split Payment: Cash £${sale.splitDetails.cash.toFixed(2)} + Card £${sale.splitDetails.card.toFixed(2)}</div>` : '',
+        partialRefundTotal > 0 ? `<div style="font-size:0.8rem; color:#d97706; font-weight:bold; margin-top:3px;">Partial Refunds Issued: -£${partialRefundTotal.toFixed(2)}</div>` : ''
       ].join('');
 
       const priceDisplay = sale.refunded
@@ -3231,9 +3270,10 @@ addToBasket(customDealItem);
               ${extrasHtml}
             </div>
           </div>
-          <div style="display:flex; flex-direction:column; gap:6px; margin-top:2px; min-width:86px;">
+          <div style="display:flex; flex-direction:column; gap:6px; margin-top:2px; min-width:94px;">
             <button style="background:var(--green);" onclick="reprintPastOrder(${i})">Reprint</button>
             ${!sale.refunded ? `<button style="background:#d97706;" onclick="refundPastOrder(${i})">Refund</button>` : ''}
+            ${!sale.refunded ? `<button style="background:#0369a1;" onclick="openPartialRefundModal(${i})">Part Refund</button>` : ''}
             <button style="background:var(--red);" onclick="voidPastOrder(${i})">Void / Del</button>
           </div>
         </div>
@@ -3292,6 +3332,135 @@ addToBasket(customDealItem);
     renderOrderHistoryList();
   }
 
+  // Partial Item Refund Logic
+  let activePartialRefundIdx = null;
+  let partialRefundQtys = [];
+
+  function openPartialRefundModal(index) {
+    const sale = salesHistory[index];
+    if (!sale || sale.refunded) return;
+
+    if (!verifyAdminAction(`Partial Refund — Order #${sale.order}`)) return;
+
+    activePartialRefundIdx = index;
+    partialRefundQtys = (sale.items || []).map(() => 0);
+    document.getElementById('pr-modal-title').innerText = `Partial Refund — Order #${sale.order}`;
+    renderPartialRefundItems();
+    document.getElementById('partial-refund-modal').style.display = 'flex';
+  }
+
+  function changePartialRefundQty(itemIdx, delta) {
+    const sale = salesHistory[activePartialRefundIdx];
+    if (!sale || !sale.items[itemIdx]) return;
+    const item = sale.items[itemIdx];
+    const maxRefundable = (item.qty || 1) - (item.refundedQty || 0);
+    const next = Math.max(0, Math.min(maxRefundable, (partialRefundQtys[itemIdx] || 0) + delta));
+    partialRefundQtys[itemIdx] = next;
+    renderPartialRefundItems();
+  }
+
+  function getPartialRefundAmount(sale) {
+    const rawSelected = (sale.items || []).reduce((sum, it, idx) => {
+      return sum + ((it.price || 0) * (partialRefundQtys[idx] || 0));
+    }, 0);
+    const origSub = sale.subtotal || ((sale.total || 0) + (sale.discount || 0));
+    const discountRatio = (origSub > 0 && sale.discount > 0) ? (sale.total / origSub) : 1;
+    return Math.round(rawSelected * discountRatio * 100) / 100;
+  }
+
+  function renderPartialRefundItems() {
+    const sale = salesHistory[activePartialRefundIdx];
+    if (!sale) return;
+    const list = document.getElementById('pr-items-list');
+    list.innerHTML = '';
+
+    (sale.items || []).forEach((it, idx) => {
+      const alreadyRef = it.refundedQty || 0;
+      const maxLeft = (it.qty || 1) - alreadyRef;
+      const picked = partialRefundQtys[idx] || 0;
+      list.innerHTML += `
+        <div class="basket-row" style="margin-bottom:0; ${maxLeft === 0 ? 'opacity:0.5;' : ''}">
+          <div class="basket-info">
+            <div>${it.qty}x ${it.name}</div>
+            <div>£${(it.price || 0).toFixed(2)} each ${alreadyRef > 0 ? `• Already refunded: ${alreadyRef}` : ''}</div>
+          </div>
+          <div class="qty-controls">
+            <button type="button" class="qty-btn" onclick="changePartialRefundQty(${idx}, -1)" ${picked === 0 ? 'disabled' : ''}>-</button>
+            <span style="font-weight:bold; min-width:24px; text-align:center;">${picked}</span>
+            <button type="button" class="qty-btn plus" onclick="changePartialRefundQty(${idx}, 1)" ${picked >= maxLeft ? 'disabled' : ''}>+</button>
+          </div>
+        </div>
+      `;
+    });
+
+    const refundAmt = getPartialRefundAmount(sale);
+    document.getElementById('pr-refund-total').innerText = `£${refundAmt.toFixed(2)}`;
+  }
+
+  function confirmPartialRefund() {
+    const sale = salesHistory[activePartialRefundIdx];
+    if (!sale) return;
+    const refundAmt = getPartialRefundAmount(sale);
+    if (refundAmt <= 0) {
+      alert("Select at least 1 item to refund.");
+      return;
+    }
+
+    const refundedItemsList = [];
+    (sale.items || []).forEach((it, idx) => {
+      const q = partialRefundQtys[idx] || 0;
+      if (q > 0) {
+        it.refundedQty = (it.refundedQty || 0) + q;
+        refundedItemsList.push({ ...it, qty: q });
+      }
+    });
+
+    const now = new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+    if (!Array.isArray(sale.partialRefunds)) sale.partialRefunds = [];
+    sale.partialRefunds.push({
+      amount: refundAmt,
+      time: now,
+      by: currentUser ? currentUser.name : 'Admin',
+      items: refundedItemsList
+    });
+
+    const prevTotal = sale.total;
+    sale.total = Math.max(0, Math.round((sale.total - refundAmt) * 100) / 100);
+    if (sale.method === 'SPLIT' && sale.splitDetails && prevTotal > 0) {
+      const ratio = sale.total / prevTotal;
+      sale.splitDetails.cash = Math.round(sale.splitDetails.cash * ratio * 100) / 100;
+      sale.splitDetails.card = Math.max(0, Math.round((sale.total - sale.splitDetails.cash) * 100) / 100);
+    }
+
+    const allItemsRefunded = (sale.items || []).every(it => (it.refundedQty || 0) >= (it.qty || 1));
+    if (allItemsRefunded || sale.total === 0) {
+      sale.refunded = true;
+      sale.refundedAt = now;
+      sale.refundedBy = currentUser ? currentUser.name : 'Admin';
+    }
+
+    localStorage.setItem('cvg_sales', JSON.stringify(salesHistory));
+    closeModal('partial-refund-modal');
+
+    populateReceiptSlip({
+      order: sale.order,
+      time: now,
+      method: sale.method,
+      total: refundAmt,
+      refunded: true,
+      refundedAt: now,
+      items: refundedItemsList
+    });
+    if (isPrinterEnabled) {
+      clearPrintModes();
+      const receiptEl = document.getElementById('receipt-print');
+      receiptEl.classList.remove('drawer-pulse');
+      window.print();
+    }
+
+    renderOrderHistoryList();
+  }
+
   function voidPastOrder(index) {
     const sale = salesHistory[index];
     if (!sale) return;
@@ -3311,6 +3480,7 @@ addToBasket(customDealItem);
     closeModal('history-modal');
     openReport();
   }
+
   function reprintPastOrder(index) {
     const sale = salesHistory[index];
     if (!sale) return;
@@ -3987,7 +4157,10 @@ function getDailyTotals() {
       hourMap[hr].rev += s.total;
 
       (s.items || []).forEach(it => {
-        addStockFromItem(it, stockCounts);
+        const netQty = (it.qty || 1) - (it.refundedQty || 0);
+        if (netQty > 0) {
+          addStockFromItem({ ...it, qty: netQty }, stockCounts);
+        }
       });
     });
 
@@ -3997,7 +4170,9 @@ function getDailyTotals() {
       .map(([name, count]) => ({ name, count }));
     const hourlyList = Object.values(hourMap).sort((a, b) => a.hour - b.hour);
     return { count: activeCount, cash, card, grand: cash + card, stockList, hourlyList };
-  }  function openReport() {
+  }
+
+  function openReport() {
     if (!hasPermission('canReport')) {
       alert("You do not have permission to view Daily Reports.");
       return;
@@ -4112,12 +4287,14 @@ function getDailyTotals() {
 
   function buildCSVString() {
     const totals = getDailyTotals();
-    let csv = "Order,Time,Method,Subtotal,Discount,Total,Items\n";
+    let csv = "Order,Time,Method,Status,Subtotal,Discount,NetTotal,Items\n";
     salesHistory.forEach(s => {
-      const itemsStr = (s.items || []).map(i => `${i.qty}x ${i.name}`).join(' | ');
+      const itemsStr = (s.items || []).map(i => `${i.qty}x ${i.name}${i.refundedQty ? ` (Refunded ${i.refundedQty})` : ''}`).join(' | ');
       const sub = (s.subtotal !== undefined ? s.subtotal : s.total).toFixed(2);
       const disc = (s.discount || 0).toFixed(2);
-      csv += `${s.order},"${s.time}",${s.method},${sub},${disc},${s.total.toFixed(2)},"${itemsStr}"\n`;
+      const status = s.refunded ? 'REFUNDED' : (Array.isArray(s.partialRefunds) && s.partialRefunds.length > 0 ? 'PART_REFUNDED' : 'COMPLETED');
+      const net = s.refunded ? '0.00' : s.total.toFixed(2);
+      csv += `${s.order},"${s.time}",${s.method},${status},${sub},${disc},${net},"${itemsStr}"\n`;
     });
     csv += "\nINDIVIDUAL STOCK SOLD TODAY,Total Quantity\n";
     totals.stockList.forEach(st => {
@@ -4178,8 +4355,51 @@ function getDailyTotals() {
     });
 
     document.getElementById('order-number').innerText = `Order #101`;
+    dismissEodBanner();
     broadcastBasket();
     openReport();
+  }
+
+  // Automatic End-of-Day Reset Reminder
+  function checkBusinessDateReminder() {
+    const banner = document.getElementById('eod-reminder-banner');
+    if (!banner) return;
+
+    const todayStr = new Date().toLocaleDateString('en-GB');
+    const savedDate = localStorage.getItem('cvg_business_date');
+
+    if (!savedDate) {
+      localStorage.setItem('cvg_business_date', todayStr);
+      banner.style.display = 'none';
+      return;
+    }
+
+    const activeOrders = salesHistory.filter(s => !s.refunded);
+    if (savedDate !== todayStr && activeOrders.length > 0) {
+      const oldTotal = activeOrders.reduce((sum, s) => sum + (s.total || 0), 0);
+      document.getElementById('eod-old-date').innerText = savedDate;
+      document.getElementById('eod-reminder-sub').innerText =
+        `${activeOrders.length} active ${activeOrders.length === 1 ? 'order' : 'orders'} (£${oldTotal.toFixed(2)}) still open from ${savedDate}.`;
+      banner.style.display = 'block';
+    } else {
+      if (salesHistory.length === 0 && savedDate !== todayStr) {
+        localStorage.setItem('cvg_business_date', todayStr);
+      }
+      banner.style.display = 'none';
+    }
+  }
+
+  function dismissEodBanner() {
+    const banner = document.getElementById('eod-reminder-banner');
+    if (banner) banner.style.display = 'none';
+  }
+
+  function runEodResetFromBanner() {
+    if (!hasPermission('canReport')) {
+      if (!verifyAdminAction("Print Yesterday's Z-Report & Reset Day")) return;
+    }
+    printXZReport('Z');
+    dismissEodBanner();
   }
 
   function closeModal(id) { document.getElementById(id).style.display = 'none'; }
@@ -4213,9 +4433,7 @@ function getDailyTotals() {
     } catch (err) {
       alert("Could not reach local till server to run update.");
     }
-  }
-
-  init();
+  }  init();
 </script>
 
 </body></html>
