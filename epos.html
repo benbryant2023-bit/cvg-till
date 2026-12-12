@@ -737,11 +737,29 @@
   </div>
 </div>
 
-<!-- Today's Order History & Reprint Modal -->
+<!-- Today's Order History, Search, Filter, Refund, Void & Reprint Modal -->
 <div class="modal" id="history-modal" style="display: none;">
-  <div class="modal-content" style="width: 620px;">
-    <h2>Today's Order History — Reprint Any Receipt</h2>
+  <div class="modal-content" style="width: 720px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+      <h2 style="margin:0;">Order History — Search, Refund, Void &amp; Reprint</h2>
+      <span id="history-summary-badge" style="font-size:0.88rem; font-weight:bold; color:var(--green-bright); background:var(--bg); border:1px solid var(--border); padding:5px 10px; border-radius:6px;">0 Orders • Net £0.00</span>
+    </div>
+
+    <!-- Search & Payment Filter Bar -->
+    <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+      <input type="text" id="history-search-input" oninput="renderOrderHistoryList()" placeholder="Search by Order # (e.g. 105), item name, or staff..."
+        style="flex:1; min-width:200px; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:#ffffff; color:#182026; font-size:0.95rem;">
+      <div style="display:flex; gap:5px; flex-wrap:wrap;" id="history-filter-pills">
+        <button type="button" class="ed-pill active" data-filter="ALL" onclick="setHistoryFilter('ALL')">All</button>
+        <button type="button" class="ed-pill" data-filter="CASH" onclick="setHistoryFilter('CASH')">Cash</button>
+        <button type="button" class="ed-pill" data-filter="CARD" onclick="setHistoryFilter('CARD')">Card</button>
+        <button type="button" class="ed-pill" data-filter="SPLIT" onclick="setHistoryFilter('SPLIT')">Split</button>
+        <button type="button" class="ed-pill" data-filter="REFUNDED" onclick="setHistoryFilter('REFUNDED')">Refunded</button>
+      </div>
+    </div>
+
     <div class="history-list-scroll" id="history-orders-list"><p style="color:var(--muted); text-align:center; padding:25px 0;">No completed orders recorded yet today.</p></div>
+
     <div class="modal-actions" style="grid-template-columns: 1fr 1fr;">
       <button style="background: #2e7d32;" onclick="backToReportModal()">Back to Daily Report</button>
       <button style="background: #444;" onclick="closeModal('history-modal')">Close</button>
@@ -2895,11 +2913,15 @@ addToBasket(customDealItem);
     checkout('CASH', { tendered, change });
   }
 
-  // Format Any Sale Object onto the 80mm Receipt Slip
+// Format Any Sale Object onto the 80mm Receipt Slip
   function populateReceiptSlip(sale) {
-    document.getElementById('r-order').innerText = `Order #${sale.order}`;
-    document.getElementById('r-date').innerText = sale.time;
-    document.getElementById('r-total').innerText = `£${sale.total.toFixed(2)}`;
+    document.getElementById('r-order').innerText = sale.refunded
+      ? `*** REFUND — Order #${sale.order} ***`
+      : `Order #${sale.order}`;
+    document.getElementById('r-date').innerText = sale.refunded ? (sale.refundedAt || sale.time) : sale.time;
+    document.getElementById('r-total').innerText = sale.refunded
+      ? `-£${sale.total.toFixed(2)}`
+      : `£${sale.total.toFixed(2)}`;
     document.getElementById('r-method').innerText = (sale.method === 'SPLIT' && sale.splitDetails)
       ? `SPLIT (Cash £${sale.splitDetails.cash.toFixed(2)} + Card £${sale.splitDetails.card.toFixed(2)})`
       : sale.method;
@@ -3103,72 +3125,192 @@ addToBasket(customDealItem);
     window.print();
   }
 
-  // Order History & Reprint Any Past Receipt (With Full Itemized Breakdown)
+  // Upgraded Order History: Search, Filter, Itemized Breakdown, Refund, Void & Reprint
+  let historyFilterMethod = 'ALL';
+
   function openOrderHistoryModal() {
     closeModal('report-modal');
+    historyFilterMethod = 'ALL';
+    const searchEl = document.getElementById('history-search-input');
+    if (searchEl) searchEl.value = '';
+    updateHistoryFilterPills();
+    renderOrderHistoryList();
+    document.getElementById('history-modal').style.display = 'flex';
+  }
+
+  function setHistoryFilter(method) {
+    historyFilterMethod = method;
+    updateHistoryFilterPills();
+    renderOrderHistoryList();
+  }
+
+  function updateHistoryFilterPills() {
+    document.querySelectorAll('#history-filter-pills .ed-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.filter === historyFilterMethod);
+    });
+  }
+
+  function renderOrderHistoryList() {
     const list = document.getElementById('history-orders-list');
+    const summaryBadge = document.getElementById('history-summary-badge');
+    const searchEl = document.getElementById('history-search-input');
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
     list.innerHTML = '';
 
-    if (salesHistory.length === 0) {
-      list.innerHTML = '<p style="color:var(--muted); text-align:center; padding:25px 0;">No completed orders recorded yet today.</p>';
-    } else {
-      for (let i = salesHistory.length - 1; i >= 0; i--) {
-        const sale = salesHistory[i];
-        const pillClass = sale.method === 'CARD' ? 'pay-pill card' : 'pay-pill';
-        const cashierBadge = sale.cashier
-          ? `<span style="background:#e2e8f0; color:#182026; font-size:0.75rem; font-weight:bold; padding:2px 7px; border-radius:4px; margin-left:6px;">By: ${sale.cashier}</span>`
+    let matchedCount = 0;
+    let matchedTotal = 0;
+
+    for (let i = salesHistory.length - 1; i >= 0; i--) {
+      const sale = salesHistory[i];
+      if (historyFilterMethod === 'REFUNDED') {
+        if (!sale.refunded) continue;
+      } else if (historyFilterMethod !== 'ALL') {
+        if (sale.method !== historyFilterMethod || sale.refunded) continue;
+      }
+
+      const itemsText = (sale.items || []).map(it => `${it.name} ${it.sub || ''}`).join(' ').toLowerCase();
+      const searchTarget = `#${sale.order} ${sale.order} ${sale.method} ${sale.refunded ? 'refund refunded' : ''} ${sale.cashier || ''} ${sale.time} ${itemsText}`.toLowerCase();
+      if (query && !searchTarget.includes(query)) continue;
+
+      matchedCount++;
+      if (!sale.refunded) {
+        matchedTotal += sale.total || 0;
+      }
+
+      const pillColor = sale.refunded
+        ? '#b71c1c'
+        : (sale.method === 'CARD' ? '#1565c0' : (sale.method === 'SPLIT' ? '#0284c7' : 'var(--green)'));
+
+      const cashierBadge = sale.cashier
+        ? `<span style="background:#e2e8f0; color:#182026; font-size:0.75rem; font-weight:bold; padding:2px 7px; border-radius:4px; margin-left:4px;">By: ${sale.cashier}</span>`
+        : '';
+
+      const refundBadge = sale.refunded
+        ? `<span style="background:#7f0000; color:#ff8a80; font-size:0.75rem; font-weight:bold; padding:2px 7px; border-radius:4px; margin-left:4px;">REFUNDED (${sale.refundedAt || ''})</span>`
+        : '';
+
+      const itemsHtml = (sale.items || []).map(it => {
+        const lineTotal = ((it.price || 0) * (it.qty || 1)).toFixed(2);
+        const subLine = it.sub
+          ? `<div style="font-size:0.78rem; color:var(--muted); padding-left:18px;">↳ ${it.sub}</div>`
           : '';
-
-        const itemsHtml = (sale.items || []).map(it => {
-          const lineTotal = ((it.price || 0) * (it.qty || 1)).toFixed(2);
-          const subLine = it.sub
-            ? `<div style="font-size:0.78rem; color:var(--muted); padding-left:18px;">↳ ${it.sub}</div>`
-            : '';
-          return `
-            <div style="padding:3px 0; border-bottom:1px dashed var(--border);">
-              <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--text);">
-                <span><strong>${it.qty}x</strong> ${it.name}</span>
-                <span style="font-weight:600;">£${lineTotal}</span>
-              </div>
-              ${subLine}
+        return `
+          <div style="padding:3px 0; border-bottom:1px dashed var(--border);">
+            <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--text);">
+              <span><strong>${it.qty}x</strong> ${it.name}</span>
+              <span style="font-weight:600;">£${lineTotal}</span>
             </div>
-          `;
-        }).join('');
-
-        const extrasHtml = [
-          sale.discount > 0 ? `<div style="font-size:0.8rem; color:var(--red); font-weight:bold; margin-top:4px;">Owner Discount: -£${sale.discount.toFixed(2)}</div>` : '',
-          sale.cashDetails ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:3px;">Cash Tendered: £${sale.cashDetails.tendered.toFixed(2)} • Change: £${sale.cashDetails.change.toFixed(2)}</div>` : '',
-          sale.splitDetails ? `<div style="font-size:0.8rem; color:#0284c7; font-weight:bold; margin-top:3px;">Split Payment: Cash £${sale.splitDetails.cash.toFixed(2)} + Card £${sale.splitDetails.card.toFixed(2)}</div>` : ''
-        ].join('');
-
-        list.innerHTML += `
-          <div class="held-order-card" style="align-items:flex-start;">
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:6px;">
-                <strong style="font-size:1rem;">Order #${sale.order}</strong>
-                <span class="${pillClass}">${sale.method}</span>
-                ${cashierBadge}
-                <span style="color:var(--muted); font-size:0.84rem; margin-left:6px;">${sale.time}</span>
-                <span style="color:var(--green-bright); font-weight:bold; font-size:1rem; margin-left:auto;">£${sale.total.toFixed(2)}</span>
-              </div>
-              <div style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:6px 10px;">
-                ${itemsHtml}
-                ${extrasHtml}
-              </div>
-            </div>
-            <button style="background:var(--green); margin-top:2px;" onclick="reprintPastOrder(${i})">Reprint</button>
+            ${subLine}
           </div>
         `;
-      }
+      }).join('');
+
+      const extrasHtml = [
+        sale.discount > 0 ? `<div style="font-size:0.8rem; color:var(--red); font-weight:bold; margin-top:4px;">Owner Discount: -£${sale.discount.toFixed(2)}</div>` : '',
+        sale.cashDetails ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:3px;">Cash Tendered: £${sale.cashDetails.tendered.toFixed(2)} • Change: £${sale.cashDetails.change.toFixed(2)}</div>` : '',
+        sale.splitDetails ? `<div style="font-size:0.8rem; color:#0284c7; font-weight:bold; margin-top:3px;">Split Payment: Cash £${sale.splitDetails.cash.toFixed(2)} + Card £${sale.splitDetails.card.toFixed(2)}</div>` : ''
+      ].join('');
+
+      const priceDisplay = sale.refunded
+        ? `<span style="color:var(--red); font-weight:bold; font-size:1.05rem; margin-left:auto; text-decoration:line-through;">£${sale.total.toFixed(2)}</span>`
+        : `<span style="color:var(--green-bright); font-weight:bold; font-size:1.05rem; margin-left:auto;">£${sale.total.toFixed(2)}</span>`;
+
+      list.innerHTML += `
+        <div class="held-order-card" style="align-items:flex-start; ${sale.refunded ? 'opacity:0.78; border-left-color:var(--red);' : ''}">
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-bottom:6px;">
+              <strong style="font-size:1.02rem;">Order #${sale.order}</strong>
+              <span class="pay-pill" style="background:${pillColor}; margin-left:0;">${sale.method}</span>
+              ${cashierBadge}
+              ${refundBadge}
+              <span style="color:var(--muted); font-size:0.84rem; margin-left:4px;">${sale.time}</span>
+              ${priceDisplay}
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:6px 10px;">
+              ${itemsHtml}
+              ${extrasHtml}
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px; margin-top:2px; min-width:86px;">
+            <button style="background:var(--green);" onclick="reprintPastOrder(${i})">Reprint</button>
+            ${!sale.refunded ? `<button style="background:#d97706;" onclick="refundPastOrder(${i})">Refund</button>` : ''}
+            <button style="background:var(--red);" onclick="voidPastOrder(${i})">Void / Del</button>
+          </div>
+        </div>
+      `;
     }
-    document.getElementById('history-modal').style.display = 'flex';
+
+    if (summaryBadge) {
+      summaryBadge.innerText = `${matchedCount} ${matchedCount === 1 ? 'Order' : 'Orders'} • Net £${matchedTotal.toFixed(2)}`;
+    }
+
+    if (matchedCount === 0) {
+      list.innerHTML = salesHistory.length === 0
+        ? '<p style="color:var(--muted); text-align:center; padding:25px 0;">No completed orders recorded yet today.</p>'
+        : '<p style="color:var(--muted); text-align:center; padding:25px 0;">No orders match your search or filter.</p>';
+    }
+  }
+
+  function verifyAdminAction(actionLabel) {
+    const isAdmin = currentUser && currentUser.role === 'admin';
+    if (isAdmin) return true;
+    const adminUser = tillUsers.find(u => u.role === 'admin') || tillUsers[0];
+    const entered = prompt(`${actionLabel} — Enter Admin PIN:`);
+    if (entered === null) return false;
+    if (entered.trim() !== adminUser.pin) {
+      alert("Incorrect Admin PIN — Action cancelled.");
+      return false;
+    }
+    return true;
+  }
+
+  function refundPastOrder(index) {
+    const sale = salesHistory[index];
+    if (!sale || sale.refunded) return;
+
+    if (!verifyAdminAction(`Refund Order #${sale.order} (£${sale.total.toFixed(2)})`)) return;
+
+    if (!confirm(`Issue a full REFUND of £${sale.total.toFixed(2)} for Order #${sale.order} (${sale.method})?\n\nThis will deduct £${sale.total.toFixed(2)} from today's totals and print a Refund Receipt.`)) {
+      return;
+    }
+
+    const now = new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+    sale.refunded = true;
+    sale.refundedAt = now;
+    sale.refundedBy = currentUser ? currentUser.name : 'Admin';
+
+    localStorage.setItem('cvg_sales', JSON.stringify(salesHistory));
+
+    populateReceiptSlip(sale);
+    if (isPrinterEnabled) {
+      clearPrintModes();
+      const receiptEl = document.getElementById('receipt-print');
+      receiptEl.classList.remove('drawer-pulse');
+      window.print();
+    }
+
+    renderOrderHistoryList();
+  }
+
+  function voidPastOrder(index) {
+    const sale = salesHistory[index];
+    if (!sale) return;
+
+    if (!verifyAdminAction(`Void / Delete Order #${sale.order} (£${sale.total.toFixed(2)})`)) return;
+
+    if (!confirm(`Permanently VOID & DELETE Order #${sale.order} (£${sale.total.toFixed(2)}) from history?`)) {
+      return;
+    }
+
+    salesHistory.splice(index, 1);
+    localStorage.setItem('cvg_sales', JSON.stringify(salesHistory));
+    renderOrderHistoryList();
   }
 
   function backToReportModal() {
     closeModal('history-modal');
     openReport();
   }
-
   function reprintPastOrder(index) {
     const sale = salesHistory[index];
     if (!sale) return;
@@ -3819,11 +3961,14 @@ addToBasket(customDealItem);
   }
 
 function getDailyTotals() {
-    let cash = 0, card = 0;
+    let cash = 0, card = 0, activeCount = 0;
     const hourMap = {};
     const stockCounts = {};
 
     salesHistory.forEach(s => {
+      if (s.refunded) return;
+      activeCount++;
+
       if (s.method === 'CASH') {
         cash += s.total;
       } else if (s.method === 'SPLIT' && s.splitDetails) {
@@ -3851,10 +3996,8 @@ function getDailyTotals() {
       .sort((a, b) => b[1] - a[1])
       .map(([name, count]) => ({ name, count }));
     const hourlyList = Object.values(hourMap).sort((a, b) => a.hour - b.hour);
-    return { count: salesHistory.length, cash, card, grand: cash + card, stockList, hourlyList };
-  }
-
-  function openReport() {
+    return { count: activeCount, cash, card, grand: cash + card, stockList, hourlyList };
+  }  function openReport() {
     if (!hasPermission('canReport')) {
       alert("You do not have permission to view Daily Reports.");
       return;
